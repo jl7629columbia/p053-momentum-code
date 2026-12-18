@@ -36,7 +36,7 @@ Managed WML (Daniel–Moskowitz 2016 scaling, rebalanced monthly) is our recomme
 | Approximate capacity | $32–159M | |
 | Lead over static WML within Mar 2006–Mar 2026 alone | +0.37 (−0.08 to 0.80), not significant | |
 | With exposure capped at 1× (1935–2023) | 1.03 | |
-| Lead over static WML, cost 75/30/10 bp → pre-1975 doubled (150/30/10 bp) | +0.17 → −0.10 | |
+| Lead over static WML, cost 75/30/10 bp → pre-1975 doubled (150/30/10 bp) | +0.16 → −0.10 | |
 
 **Selected vs. recommended.** The pre-registered rule compared 15 candidates and broke ties among the best by absolute turnover; it selected **momentum + value** (50/50 WML and AQR HML Devil, gated by a crash alarm). That turnover advantage comes from its lower volatility: scaled to the same 10% volatility, managed WML has the lowest turnover in the tie-break set (12.2× vs 12.7× a year) and the highest breakeven cost, so **managed WML is our recommendation**. The report keeps the rule's selection as recorded. The value–momentum rule became the 15th candidate on December 6, after earlier results had been seen; the earlier 14-candidate selection was managed WML (report, Appendix: Development Record).
 
