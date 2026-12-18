@@ -6,7 +6,11 @@ import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 HERE = Path(__file__).resolve().parent
 P = HERE.parents[1]; D = P / "app/data"; OUT = HERE / "figs"; X = HERE / "extra"
-if not D.is_dir(): P = Path.home() / "work/proj"; D = P / "app/data"
+import os
+if os.environ.get("P053_APP_DATA"): D = Path(os.environ["P053_APP_DATA"])
+if not (D / "tables.json").is_file():
+    raise SystemExit(f"Result bundle not found: {D / 'tables.json'}. Run app/build_dashboard_data.py after run_all.py "
+                     "(authorized data), or set P053_APP_DATA to a folder that holds it.")
 sys.path.insert(0, str(P / "src"))
 from p053.final_comparison import VALUE_MOMENTUM as SEL, MONTHLY_DM as DM, BENCHMARK as BASE
 NAVY, MAROON, BLUE, SKY, GREY, RED, LIGHT = "#142C48", "#9B1C1C", "#285781", "#7FB2E5", "#9AA5B1", "#D64545", "#B8C6D4"

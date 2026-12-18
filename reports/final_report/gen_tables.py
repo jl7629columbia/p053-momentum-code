@@ -2,7 +2,11 @@ import json, re
 from pathlib import Path
 import numpy as np, pandas as pd
 P = Path(__file__).resolve().parents[2]; D = P / "app/data"; OUT = Path(__file__).resolve().parent / "tables"
-if not D.is_dir(): P = Path.home() / "work/proj"; D = P / "app/data"
+import os
+if os.environ.get("P053_APP_DATA"): D = Path(os.environ["P053_APP_DATA"])
+if not (D / "tables.json").is_file():
+    raise SystemExit(f"Result bundle not found: {D / 'tables.json'}. Run app/build_dashboard_data.py after run_all.py "
+                     "(authorized data), or set P053_APP_DATA to a folder that holds it.")
 t = json.loads((D / "tables.json").read_text())
 def T(k):
     d = t[k]; return pd.DataFrame(d["data"], index=d["index"], columns=d["columns"])

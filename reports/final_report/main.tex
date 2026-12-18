@@ -49,7 +49,7 @@
 \begin{document}
 
 \begin{abstract}
-\noindent Equity momentum earns a large long-run premium but crashes in market rebounds that follow bear markets; in the March--September 2009 rebound a static winner-minus-loser portfolio (WML) lost 83\% net of costs. For Occudo, this report asks whether momentum exposure can be timed or diversified so that the premium survives realistic trading costs and borrow fees. We rebuild the momentum portfolios from CRSP, implement fifteen real-time candidate rules in a daily cost-aware ledger, and choose among them with a joint block-bootstrap procedure adjusted for multiple testing. The Daniel--Moskowitz rule rebalanced monthly (managed WML) earns a net Sharpe ratio of 1.09 over 1935--2023 at 10 bp per dollar traded (95\% interval 0.82--1.35) against 0.64 for static WML. This advantage depends on early trading costs: under a stylized schedule of 75 bp before 1975, 30 bp in 1975--1999 and 10 bp thereafter, net Sharpe ratios roughly halve (managed WML 0.54, static WML 0.38; 0.36--0.50 and 0.27--0.34 once the daily rebalancing of the two legs, which our ledger omits, is charged), and under a doubled schedule the dynamic rules lose money over the long sample. A 50/50 allocation to WML and the AQR HML Devil value factor, scaled down in months flagged by a crash-alarm model, is chosen by the pre-specified turnover tie-break; however, its lower turnover and smaller drawdowns largely reflect its lower volatility, and at equal risk managed WML has the lowest turnover in the tie-break set. Value diversification is consistent with an offset to momentum crashes: the two factors' monthly correlation is $-0.60$ in bear-market rebounds. We recommend managed WML as the primary rule, subject to the cost evidence, a forward test of value-diversified variants, and three sponsor commitments.
+\noindent Equity momentum earns a large long-run premium but crashes in market rebounds that follow bear markets; in the March--September 2009 rebound a static winner-minus-loser portfolio (WML) lost 83\% net of costs. For Occudo, this report asks whether momentum exposure can be timed or diversified so that the premium survives realistic trading costs and borrow fees. We rebuild the momentum portfolios from CRSP, implement fifteen real-time candidate rules in a daily cost-aware ledger, and choose among them with a joint block-bootstrap procedure adjusted for multiple testing. The Daniel--Moskowitz rule rebalanced monthly (managed WML) earns a net Sharpe ratio of 1.09 over 1935--2023 at 10 bp per dollar traded (95\% interval 0.82--1.35) against 0.64 for static WML. This advantage depends on early trading costs: under a stylized schedule of 75 bp before 1975, 30 bp in 1975--1999 and 10 bp thereafter, net Sharpe ratios roughly halve (managed WML 0.54, static WML 0.38; 0.36--0.50 and 0.27--0.34 once the daily rebalancing of the two legs, which our ledger omits, is charged), and under a doubled schedule managed WML ($-0.07$) and the value combination ($-0.05$) lose money over the long sample. Doubling only the pre-1975 cost is enough to put managed WML behind static WML. A 50/50 allocation to WML and the AQR HML Devil value factor, scaled down in months flagged by a crash-alarm model, is chosen by the pre-specified turnover tie-break; however, its lower turnover and smaller drawdowns largely reflect its lower volatility, and at equal risk managed WML has the lowest turnover in the tie-break set. Value diversification is consistent with an offset to momentum crashes: the two factors' monthly correlation is $-0.60$ in bear-market rebounds. We recommend managed WML as the primary rule, subject to the cost evidence, a forward test of value-diversified variants, and three sponsor commitments.
 
 \begin{keywords}
 Momentum crashes; volatility-managed portfolios; value--momentum diversification; transaction costs; capacity; block bootstrap; data snooping
@@ -83,7 +83,7 @@ Volatility & 8.6\% & 17.3\% & 23.9\% & \\
 Annual turnover: actual / at 10\% volatility & 11.0x / 12.7x & 21.1x / 12.2x & 17.3x / 7.3x & d \\
 Months below $-10\%$: actual / at 10\% volatility & 1 / 3 & 25 / 4 & 66 / 8 & d \\
 Maximum drawdown: actual / at 10\% volatility & 23.7\% / 27.3\% & 54.5\% / 35.1\% & 84.1\% / 50.8\% & d \\
-Breakeven trading cost, 2006--2026 (bp per \$ traded) & 71 & 83 & 57 & \\
+Breakeven cost, 2006--2026, bp per \$ (own mean net return $=0$) & 71 & 83 & 57 & \\
 Capacity, 1- to 5-day execution & n/a & \$32--159M & \$40--200M & e \\
 \bottomrule
 \end{tabularx}
@@ -320,9 +320,9 @@ At equal volatility, managed WML compounds to the highest wealth and \combo{} be
 \end{table}
 
 \subsection{Implementation costs}\label{sec:costs}
-Over March 2006--March 2026, the window in which re-sort turnover is measured, the combination and managed WML have similar net Sharpe ratios at base costs (0.58 and 0.60; Figure~\ref{fig:scenarios}). Breakeven trading costs are 71 bp and 83 bp per dollar traded, against 57 bp for static WML. With 20 bp trading costs, doubled borrow fees and 1\% financing combined, the combination falls to 0.37 and managed WML to 0.45 (Table~\ref{tab:sens}).
+Over March 2006--March 2026, the window in which re-sort turnover is measured, the combination and managed WML have similar net Sharpe ratios at base costs (0.58 and 0.60; Figure~\ref{fig:scenarios}). Breakeven trading costs, the cost per dollar traded at which each rule's own mean net return falls to zero, are 71 bp and 83 bp, against 57 bp for static WML. With 20 bp trading costs, doubled borrow fees and 1\% financing combined, the combination falls to 0.37 and managed WML to 0.45 (Table~\ref{tab:sens}).
 
-A flat 10 bp is optimistic for most of the selection sample: \citet{jones2002} documents far higher costs before the deregulation of commissions in 1975, and momentum's loser leg concentrates small, high-beta stocks. Table~\ref{tab:tvcost} applies a stylized schedule informed by that evidence (75 bp before 1975, 30 bp in 1975--1999, 10 bp from 2000) and a doubled schedule. Under the first, net Sharpe ratios over 1935--2023 roughly halve; managed WML (0.54), \combo{} (0.52) and the panic overlay (0.50) have the highest point estimates; the estimates are close, and without paired tests of their differences under this schedule the evidence does not establish a reliable ranking among them. Under the second, the ranking changes: the panic overlay (0.13), hedged WML (0.07) and static WML (0.06) have the highest point estimates, managed WML falls to $-0.07$, and the volatility-timing rules (both DM2016 variants, BS2015, downside-volatility scaling, the skew-$t$ rules) and \combo{} all have negative net Sharpe ratios. The answer to RQ1 therefore depends on pre-1975 trading costs: at moderate historical costs dynamic scaling retains an advantage over static holding; at costs twice as high it does not. Time-varying spread estimates \citep{corwin2012,abdi2017} would replace the schedule with measured costs.
+A flat 10 bp is optimistic for most of the selection sample: \citet{jones2002} documents far higher costs before the deregulation of commissions in 1975, and momentum's loser leg concentrates small, high-beta stocks. Table~\ref{tab:tvcost} applies a stylized schedule informed by that evidence (75 bp before 1975, 30 bp in 1975--1999, 10 bp from 2000) and a doubled schedule. Under the first, net Sharpe ratios over 1935--2023 roughly halve; managed WML (0.54), \combo{} (0.52) and the panic overlay (0.50) have the highest point estimates; the estimates are close, and without paired tests of their differences under this schedule the evidence does not establish a reliable ranking among them. Under the second, the ranking changes: the panic overlay (0.13), hedged WML (0.07) and static WML (0.06) have the highest point estimates, managed WML falls to $-0.07$, and the volatility-timing rules (both DM2016 variants, BS2015, downside-volatility scaling, the skew-$t$ rules) and \combo{} all have negative net Sharpe ratios. The answer to RQ1 therefore depends on pre-1975 trading costs: at moderate historical costs dynamic scaling retains an advantage over static holding; at costs twice as high it does not. Doubling only the pre-1975 cost (150 bp, with 30 bp in 1975--1999 and 10 bp from 2000) is enough: managed WML's lead over static WML moves from $+0.17$ under the 75/30/10 schedule to $-0.10$ (net Sharpe 0.04 against 0.13), so the reversal comes from the pre-1975 period. Time-varying spread estimates \citep{corwin2012,abdi2017} would replace the schedule with measured costs.
 
 \paragraph{Daily rebalancing of the legs.} Strategy P\&L applies each day's WML return to a weight set at the previous close, which assumes that both legs are reset to that weight of capital every day. The ledger charges changes in the weight and the monthly re-sort, but not these daily resets. We bound the omitted trading (Table~\ref{tab:legreb}). The lower bound only restores dollar neutrality, $|c_{t-1}|\,|r_{W,t}-r_{L,t}|/(1+g_t)$; the upper bound resets both legs to the target weight, $|c_{t-1}|\,(|r_{W,t}-g_t|+|r_{L,t}-g_t|)/(1+g_t)$, where $c$ is the WML weight, $r_W$ and $r_L$ the winner and loser returns and $g$ the strategy's gross return. Value-weighted legs need no trading within a leg. For the value sleeve, whose legs we do not observe, both bounds use $|r_{V,t}|$; rebalancing of factor hedges is not included. For managed WML the omitted turnover is 1.7 to 6.2 times capital a year, against 21.1 in the ledger. At 10 bp it lowers net Sharpe ratios by at most 0.04 and changes no conclusion. Under the 75/30/10 bp schedule it lowers managed WML from 0.54 to 0.36--0.50, \combo{} from 0.52 to 0.38--0.45 and static WML from 0.38 to 0.27--0.34: the advantage of dynamic scaling over static holding remains, but the long-sample levels are lower than Table~\ref{tab:tvcost} reports. Under the doubled schedule every rule in the table loses money at the upper bound. Holding the legs buy-and-hold within the month, as the authors' monthly series does, would avoid most of this trading at the cost of letting leg weights drift.
 
@@ -703,20 +703,32 @@ The formal comparison was extended from fourteen to fifteen candidates on Decemb
 \end{table}
 
 \section{Reproduction}
+What can be rerun depends on what the reader has.
+
+{\small\noindent Code: \url{https://github.com/jl7629columbia/p053-momentum-code}\\
+Summary data and site: \url{https://github.com/jl7629columbia/p053-momentum-dashboard}\par}
+
+\paragraph{1. Read the results (no licence needed).} This report, the summary site and the shareable summary data: monthly net returns of the fifteen rules and the result tables, in \texttt{app/data/} of the dashboard repository.
+
+\paragraph{2. Rerun workstreams A--K (authorized CRSP data).} Import the authorized archives before the pipeline: \texttt{run\_all.py} stops before notebook A if \texttt{results/H\_turnover\_monthly.csv} from the November 16 archive is missing.
 \begin{lstlisting}[language=bash]
 python -m pip install -r requirements.txt
+python scripts/prepare_local_data.py \
+    --base ARCHIVE.zip --supplement SUPPLEMENT.zip
 python run_all.py
-python app/build_dashboard_data.py
-python validate_all.py --skip-pipeline
-python -m streamlit run app/main.py --server.port 8503
+python validate_all.py --skip-pipeline   # 12 checks on the saved outputs
+\end{lstlisting}
 
-# this report
+\paragraph{3. Rebuild this report and the site (after step 2).} \texttt{app/build\_dashboard\_data.py} collects the A--K outputs into \texttt{app/data/}. The \texttt{extra/} scripts read the daily cost ledger and therefore also need step 2. \texttt{gen\_tables.py} and \texttt{gen\_figs.py} read \texttt{app/data/} (or the folder named by \texttt{P053\_APP\_DATA}) and the \texttt{extra/} outputs.
+\begin{lstlisting}[language=bash]
+python app/build_dashboard_data.py
 cd reports/final_report
 python extra/analysis.py
 python extra/analysis2.py
 python extra/analysis3.py
 python extra/analysis4.py
 python extra/analysis5.py
+python extra/analysis6.py
 python gen_tables.py
 python gen_figs.py
 pdflatex main
@@ -745,6 +757,7 @@ Equal-risk and gating controls, value-cost grid, cost schedules, bootstrap, defl
 Crash definitions, DeLong tests (Table~\ref{tab:delong}) & \texttt{extra/analysis2.py}, \texttt{extra/analysis4.py} \\
 Daily leg-rebalancing bound (Table~\ref{tab:legreb}) & \texttt{extra/analysis3.py} \\
 Windows, French benchmark, exposure cap (Tables~\ref{tab:bootperiod}, \ref{tab:french}, \ref{tab:levcap}) & \texttt{extra/analysis5.py} \\
+Pre-1975-only cost doubling (Section~\ref{sec:costs}) & \texttt{extra/analysis6.py} \\
 Report tables and figures & \texttt{reports/final\_report/gen\_tables.py}, \texttt{gen\_figs.py} \\
 \bottomrule
 \end{tabularx}
