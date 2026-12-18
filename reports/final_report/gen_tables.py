@@ -302,3 +302,27 @@ for k in order:
     L_.append(f"{nm(k)} & {r['Ledger turnover x/yr']:.1f}x & {r['Extra x/yr (neutrality)']:.1f}--{r['Extra x/yr (full)']:.1f}x & {cell('10 bp')} & {cell('75/30/10 bp')} & {cell('150/60/20 bp')} \\\\")
 L_ += [r"\bottomrule", r"\end{tabular}", r"\end{footnotesize}"]; (OUT / "tab_legreb.tex").write_text("\n".join(L_) + "\n")
 print("round 4 tables")
+
+# ---- round 5: period intervals, French benchmark, 1x cap, code map ----
+EX = Path(__file__).resolve().parent / "extra"
+bp_ = pd.read_csv(EX / "bootstrap_by_period.csv", index_col=[0, 1])
+lab_p = {"1935-2023": "1935--2023 (selection)", "2006-2026": "Mar 2006--Mar 2026", "2016-2026": "2016--Mar 2026", "2024-2026": "2024--Mar 2026 (extension)"}
+L_ = [r"\begin{footnotesize}", r"\begin{tabular}{lrrrrr}", r"\toprule",
+      r" & \textbf{Days} & \textbf{Managed} & \textbf{Static} & \textbf{Difference} & \textbf{95\% interval} \\", r"\midrule"]
+for p_, lab in lab_p.items():
+    r = bp_.loc[(p_, "Managed WML - static WML")]
+    L_.append(f"{lab} & {int(r.days):,} & {fmt(r.sr_a, '{:.2f}')} & {fmt(r.sr_b, '{:.2f}')} & {fmt(r.point, '{:+.2f}')} & {fmt(r.lo95, '{:.2f}')} to {fmt(r.hi95, '{:.2f}')} \\\\")
+L_ += [r"\bottomrule", r"\end{tabular}", r"\end{footnotesize}"]; (OUT / "tab_bootperiod.tex").write_text("\n".join(L_) + "\n")
+
+fb = pd.read_csv(EX / "french_benchmark.csv", index_col=0).loc[["1935-2023", "2005-2023", "2024-2026"]]
+fb.index = ["1935--2023, author", "2005--2023, author", "2024--26, ours"]
+fb = fb[["months", "corr", "mean_ours_pct", "mean_french_pct", "sharpe_ours", "sharpe_french", "worst_ours_pct", "worst_french_pct"]]
+fb.columns = ["N", "Corr.", "Mean", "Mean FF", "SR", "SR FF", "Worst", "Worst FF"]
+table("tab_french", fb, {"N": "{:.0f}", "Corr.": "{:.2f}", "*": "{:.2f}", "Worst": "{:.1f}", "Worst FF": "{:.1f}"})
+
+lv = pd.read_csv(EX / "leverage_cap.csv", index_col=0)
+lv.index = [lab_p[i] for i in lv.index]
+lv = lv[["uncapped", "capped_1x", "static", "vol_uncapped_pct", "vol_capped_pct", "days_above_1x_pct"]]
+lv.columns = ["Managed", "Capped at 1x", "Static", "Vol. %", "Vol. capped %", "Days above 1x %"]
+table("tab_levcap", lv, {"*": "{:.2f}", "Vol. %": "{:.1f}", "Vol. capped %": "{:.1f}", "Days above 1x %": "{:.0f}"})
+print("round 5 tables")

@@ -32,6 +32,8 @@ Managed WML (Daniel–Moskowitz 2016 scaling, rebalanced monthly) is our recomme
 | Difference (95% block-bootstrap interval) | **+0.45 (0.22 to 0.69)** | |
 | Mar 9 – Sep 30, 2009 rebound | **+9%** | −83% |
 | Approximate capacity | $32–159M | |
+| Lead over static WML within Mar 2006–Mar 2026 alone | +0.37 (−0.08 to 0.80), not significant | |
+| With exposure capped at 1× (1935–2023) | 1.03 | |
 
 ## Workstreams → code
 
@@ -50,7 +52,7 @@ Managed WML (Daniel–Moskowitz 2016 scaling, rebalanced monthly) is our recomme
 | K | Execution and capacity | `11_execution_capacity` | `execution_analysis.py` | Ruocheng Gu |
 | — | Integration, later studies, report | `run_all.py`, `validate_all.py`, `scripts/research/`, `reports/final_report/` | | Jingyi Liao |
 
-Later studies (news sentiment, macro and large-cap signals, turnover control, execution lag, quintiles, look-back windows) are in [`scripts/research/`](scripts/research/); see [`scripts/README.md`](scripts/README.md). The analyses added in the report's review rounds (unified crash definitions, bootstrap intervals, cost schedules, leg-rebalancing bound) are in [`reports/final_report/extra/`](reports/final_report/extra/).
+Later studies (news sentiment, macro and large-cap signals, turnover control, execution lag, quintiles, look-back windows) are in [`scripts/research/`](scripts/research/); see [`scripts/README.md`](scripts/README.md). The analyses added in the report's review rounds (unified crash definitions, bootstrap intervals, cost schedules, leg-rebalancing bound, recent-window intervals, Kenneth French benchmark, 1× exposure cap) are in [`reports/final_report/extra/`](reports/final_report/extra/).
 
 ## Repository layout
 
