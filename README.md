@@ -73,7 +73,7 @@ No data files are in this repository. The required inputs and how to obtain them
 
 | Input | Source | Shareable |
 |---|---|---|
-| CRSP daily stock file, 1926–Mar 2026 | WRDS (CRSP) | No, licensed |
+| CRSP daily stock file, 2005–Mar 2026 (earlier history comes from the authors' package) | WRDS (CRSP) | No, licensed |
 | RavenPack news analytics | WRDS (RavenPack) | No, licensed |
 | Macro series used in later studies | Bloomberg / WRDS | No, licensed |
 | Daniel–Moskowitz replication package | Authors' website | Download from source |
