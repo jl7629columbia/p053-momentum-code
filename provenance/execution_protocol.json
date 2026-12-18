@@ -1,0 +1,46 @@
+{
+  "frozen_utc": "2026-11-27T04:10:15.812613+00:00",
+  "status": "exploratory",
+  "main_strategy": "DM2016, monthly rebalancing",
+  "main_selection_rule": "unchanged",
+  "participation_limits": [
+    0.05,
+    0.1,
+    0.2
+  ],
+  "execution_days": [
+    1,
+    3,
+    5
+  ],
+  "aum_USD": [
+    10000000,
+    100000000,
+    500000000
+  ],
+  "linear_cost_bps": 10,
+  "temporary_impact_coefficients": [
+    0,
+    0.25,
+    0.5,
+    1
+  ],
+  "illustrative_coefficient": 0.5,
+  "temporary_cost_formula": "q * eta * sigma_daily * sqrt(q / (D * ADV))",
+  "decision_time": "last close of the preceding month",
+  "execution_start": "next trading session; the same decision and order basket for all schedules",
+  "liquidity_information": "preceding full-month ADV and daily-return standard deviation; at least 10 valid returns",
+  "capacity_convention": "Notebook I target-turnover proxy, 95% of trade dollars, median month, divide by 95th percentile absolute monthly exposure",
+  "cost_order_convention": "net stock orders from drifted old ledger weights to new opening target weights; signed monthly DM exposure",
+  "constraints": "locked carry is unavailable; report priced coverage and whole-order completion under each participation limit",
+  "not_estimated": [
+    "realized fills",
+    "permanent impact",
+    "alpha decay",
+    "timing PnL",
+    "intraday spreads",
+    "borrow availability"
+  ],
+  "interpretation": "splitting conserves flat fees; temporary-impact savings depend on the uncalibrated model; no new strategy selection",
+  "source_sha256": "2c8ed58621135a2d33fe03650402ee17b1a4c04c33d9894daea2e19020a3d649"
+}

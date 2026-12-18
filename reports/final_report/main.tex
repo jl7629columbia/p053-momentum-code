@@ -1,0 +1,719 @@
+\documentclass{mcmthesis}
+\mcmsetup{CTeX = false, tcn = {p053}, problem = {Occudo},
+          sheet = true, titleinsheet = true, keywordsinsheet = true,
+          titlepage = false, abstract = false}
+\usepackage{mathptmx}
+\usepackage{tgtermes}
+\usepackage[round,authoryear]{natbib}
+\usepackage{float}
+\usepackage{textcomp}
+\usepackage{caption}
+\usepackage{threeparttable}
+\usepackage{makecell}
+\usepackage{microtype}
+\usepackage{adjustbox}
+\newcommand{\tabin}[1]{\begin{adjustbox}{max width=\textwidth}\input{tables/#1.tex}\end{adjustbox}}
+\usepackage{tocloft}
+\setlength{\cftbeforesecskip}{1pt}\setlength{\cftbeforesubsecskip}{0pt}
+\captionsetup{font=small, labelfont=bf, skip=4pt}
+\definecolor{hl}{HTML}{FBECEC}
+\definecolor{navy}{HTML}{142C48}
+\definecolor{maroon}{HTML}{9B1C1C}
+\hypersetup{colorlinks=true, linkcolor=navy, citecolor=navy, urlcolor=maroon}
+\renewcommand{\arraystretch}{1.12}
+\newcommand{\combo}{momentum\,+\,value}
+\newcommand{\Combo}{Momentum\,+\,value}
+\lstset{columns=fullflexible, keepspaces=true, upquote=true, literate={-}{{-}}1}
+\newcommand{\keyfinding}[1]{\par\noindent\colorbox{hl}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small #1}}\par}
+
+\makeatletter
+\renewcommand\paragraph{\@startsection{paragraph}{4}{\z@}{1.2ex \@plus1ex \@minus.2ex}{-1em}{\rmfamily\normalsize\bfseries}}
+\lhead{\small\sffamily IEOR E4511 \textbullet\ p053 \textbullet\ Final Research Report}
+\renewcommand{\headset}{IEOR E4511 Capstone\\Final Research Report\\Fall 2026}
+\def\makesheet{%
+  \pagestyle{empty}\null\vspace*{-5pc}%
+  \begin{center}\begingroup\setlength{\parindent}{0pt}%
+  \begin{minipage}[t]{0.33\linewidth}\bfseries\centering Project\\[0.7pc]{\Huge\textbf{\textcolor{navy}{p053}}}\\[2.8pc]\end{minipage}%
+  \begin{minipage}[t]{0.33\linewidth}\centering\textbf{\headset}\end{minipage}%
+  \begin{minipage}[t]{0.33\linewidth}\centering\bfseries Sponsor\\[0.7pc]{\Huge\textbf{\textcolor{maroon}{Occudo}}}\\[2.8pc]\end{minipage}\par
+  \rule{\linewidth}{1.0pt}\par\endgroup
+  {\Large \@title \par}
+  \vspace{0.3pc}{\small Jingyi Liao \textbullet\ Haixin Shen \textbullet\ Kathryn Lee \textbullet\ Michael Wang \textbullet\ Ruocheng Gu \textbullet\ Xuanyu Wang \textbullet\ Zhicheng Hu\\[1pt]
+  \footnotesize Columbia University, Department of Industrial Engineering and Operations Research \textbullet\ December 2026}\par
+  \end{center}
+  {\small\setlength{\parskip}{3pt}\make@abstract\make@keywords}}
+\makeatother
+
+\title{Portfolio Hedging and Timing for Momentum Strategies}
+
+\begin{document}
+
+\begin{abstract}
+\noindent Equity momentum earns a large long-run premium but crashes in market rebounds that follow bear markets; in the March--September 2009 rebound a static winner-minus-loser portfolio (WML) lost 83\% net of costs. For Occudo, this report asks whether momentum exposure can be timed or diversified so that the premium survives realistic trading costs and borrow fees. We rebuild the momentum portfolios from CRSP, implement fifteen real-time candidate rules in a daily cost-aware ledger, and choose among them with a joint block-bootstrap procedure adjusted for multiple testing. The Daniel--Moskowitz rule rebalanced monthly (managed WML) earns a net Sharpe ratio of 1.09 over 1935--2023 at 10 bp per dollar traded (95\% interval 0.82--1.35) against 0.64 for static WML. This advantage depends on early trading costs: under a stylized schedule of 75 bp before 1975, 30 bp in 1975--1999 and 10 bp thereafter, net Sharpe ratios roughly halve (managed WML 0.54, static WML 0.38; 0.36--0.50 and 0.27--0.34 once the daily rebalancing of the two legs, which our ledger omits, is charged), and under a doubled schedule the dynamic rules lose money over the long sample. A 50/50 allocation to WML and the AQR HML Devil value factor, scaled down in months flagged by a crash-alarm model, is chosen by the pre-specified turnover tie-break; however, its lower turnover and smaller drawdowns largely reflect its lower volatility, and at equal risk managed WML has the lowest turnover in the tie-break set. Value diversification is consistent with an offset to momentum crashes: the two factors' monthly correlation is $-0.60$ in bear-market rebounds. We recommend managed WML as the primary rule, subject to the cost evidence, a forward test of value-diversified variants, and three sponsor commitments.
+
+\begin{keywords}
+Momentum crashes; volatility-managed portfolios; value--momentum diversification; transaction costs; capacity; block bootstrap; data snooping
+\end{keywords}
+\end{abstract}
+
+\maketitle
+\tableofcontents
+\thispagestyle{empty}
+\newpage
+
+%=====================================================================
+\section{Executive Summary}
+%=====================================================================
+\begin{table}[H]\centering
+\caption{Key results. Net of 10 bp per dollar traded and borrow fees; 1935--2023 unless stated.}\label{tab:glance}
+\begin{footnotesize}
+\begin{tabularx}{\textwidth}{Xrrrr}
+\toprule
+\textbf{Metric} & \textbf{\Combo} & \textbf{Managed WML} & \textbf{Static WML} & \textbf{Note} \\
+\midrule
+Net Sharpe ratio & 0.98 & 1.09 & 0.64 & a \\
+\quad 95\% bootstrap interval & 0.74--1.22 & 0.82--1.35 & 0.38--0.89 & \\
+Net Sharpe, Mar 2006--Mar 2026 & 0.58 & 0.60 & 0.23 & \\
+Net Sharpe, all adverse costs, 2006--2026 & 0.37 & 0.45 & 0.14 & b \\
+Net Sharpe, cost schedule 75/30/10 bp & 0.52 & 0.54 & 0.38 & c \\
+Net Sharpe, cost schedule 150/60/20 bp & $-$0.05 & $-$0.07 & 0.06 & c \\
+Return over the Mar 9--Sep 30, 2009 rebound & $+$10.9\% & $+$9.1\% & $-$83.0\% & \\
+Volatility & 8.6\% & 17.3\% & 23.9\% & \\
+Annual turnover: actual / at 10\% volatility & 11.0x / 12.7x & 21.1x / 12.2x & 17.3x / 7.3x & d \\
+Months below $-10\%$: actual / at 10\% volatility & 1 / 3 & 25 / 4 & 66 / 8 & d \\
+Maximum drawdown: actual / at 10\% volatility & 23.7\% / 27.3\% & 54.5\% / 35.1\% & 84.1\% / 50.8\% & d \\
+Breakeven trading cost, 2006--2026 (bp per \$ traded) & 71 & 83 & 57 & \\
+Capacity, 1- to 5-day execution & n/a & \$32--159M & \$40--200M & e \\
+\bottomrule
+\end{tabularx}
+\end{footnotesize}
+\par\vspace{2pt}{\scriptsize\raggedright Notes: (a) Daily DM2016 has the highest net Sharpe ratio, 1.09; the difference between \combo{} and daily DM2016 is $-0.10$ (95\% interval $-0.30$ to $0.09$). (b) 20 bp trading cost, doubled borrow fees and 1\% financing on exposure above one. (c) Stylized schedules in bp per dollar traded before 1975 / 1975--1999 / from 2000 (Section~\ref{sec:costs}). Rows exclude the daily rebalancing of the legs (Table~\ref{tab:legreb}). (d) Net returns and turnover multiplied ex post by a constant that sets 1935--2023 volatility to 10\%; a risk-standardization diagnostic, not a re-run of positions and the cost ledger. (e) Value-sleeve holdings are unavailable; momentum capacity only.\par}
+\end{table}
+
+\paragraph{Problem.} Momentum portfolios buy recent winners and short recent losers. After bear markets the short leg holds high-beta stocks; when the market rebounds sharply these stocks rally and the short position produces large losses (Section~\ref{sec:mechanism}). The sponsor's question is whether exposure can be timed, hedged or diversified so that the premium survives the costs a fund would pay.
+
+\paragraph{Principal contributions.}
+\begin{enumerate}
+\item \textbf{A reproducible, cost-aware research platform.} Momentum deciles rebuilt from CRSP (daily correlation with the author series 0.98); four benchmark scaling rules replicated and re-estimated in real time; fifteen candidates evaluated on a common calendar of 23,126 trading days with trading, borrow, hedge and financing costs; an automated validation suite. The platform allows any momentum variant to be evaluated on identical terms.
+\item \textbf{Evidence on monthly dynamic scaling of momentum and its cost sensitivity.} At 10 bp per dollar traded, managed WML has the highest net Sharpe ratio together with daily DM2016 (1.09 each), has the lowest turnover per unit of risk in the tie-break set, is insensitive to one extra day of execution delay, and supports an estimated \$32--159 million. It remains profitable under the 75/30/10 bp historical schedule, where its point estimate is close to those of the best alternatives and no reliable ranking among them is established, but under the doubled schedule it loses money over 1935--2023 and ranks below static WML: its advantage over static holding depends on pre-1975 trading costs.
+\item \textbf{Evidence on value diversification.} Momentum and value are strongly negatively correlated in bear-market rebounds ($-0.60$); HML Devil gained 82\% while WML lost 83\% in the 2009 rebound. Adding value to the gated half-WML rule raises the net Sharpe ratio from 0.88 to 0.98, and adding it to managed WML gives 1.13 (identified after the formal comparison). The benefit depends on value-sleeve costs that are currently assumed.
+\end{enumerate}
+
+\paragraph{Recommendation and limits.} We recommend managed WML as the primary rule and a forward test of value-diversified variants. The pre-specified rule's selection of \combo{} is reported as recorded, but the criterion that decided it, absolute turnover, depends on risk scale (Section~\ref{sec:riskmatched}). Value-sleeve turnover, borrow and capacity are assumptions; long-sample Sharpe ratios, and the advantage of dynamic rules over static holding, depend materially on pre-1975 trading costs; the timing gain is smaller after 2016; January 2024--March 2026 is an observed extension rather than a holdout; and the cost ledger does not charge the daily rebalancing of the two legs, which lowers long-sample net Sharpe ratios by at most 0.04 at 10 bp but by up to 0.18 under the historical schedule (Section~\ref{sec:costs}).
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.92\textwidth]{figs/fig01_rebound.pdf}
+\caption{Value of \$100 invested, September 2008--December 2009, net of costs, at each strategy's actual positions. The shaded window is the March 9--September 30, 2009 market rebound. The strategies run at different volatilities (Table~\ref{tab:glance}).}\label{fig:rebound}
+\end{figure}
+
+%=====================================================================
+\section{Research Questions, Context and Related Literature}\label{sec:context}
+%=====================================================================
+\subsection{Research questions}
+\begin{enumerate}
+\item[RQ1.] Can real-time management of momentum exposure reduce crash losses while preserving the premium, net of trading costs, borrow fees and financing?
+\item[RQ2.] Which candidate rule does a pre-specified selection protocol choose, and is the choice robust to risk scale, cost assumptions and multiple testing?
+\item[RQ3.] Does diversification with value reduce crash exposure, and does any benefit come from diversification or from crash-alarm gating?
+\item[RQ4.] Do information sources beyond prices (crowding, news, macro and large-cap signals) add to market-state signals out of sample?
+\item[RQ5.] What fund size can the preferred rule support, and at what execution cost?
+\end{enumerate}
+
+\subsection{Sponsor objective and assumed use}
+A useful answer for the sponsor must be implementable with information available at each trade date, evaluated net of costs, sized for a fund, and reproducible by the sponsor's staff. Occudo's intended use has not yet been confirmed. We assume that the output is a rule for managing an existing momentum allocation. Under that assumption the direct answer to the sponsor's question is a timing rule for WML; a value sleeve changes the product, so value-diversified rules are reported as an alternative product and evaluated separately.
+
+\subsection{Starting point and evolution of objectives}
+Project p053 is in its first semester; no research, code, data or models were inherited from a previous cohort. The starting inputs were the paper of \citet{daniel2016}, the authors' replication package (momentum portfolios through 2023 and MATLAB evaluation code), the Kenneth French data library and CRSP through WRDS. The first half of the semester was devoted to exact replication and an independent CRSP rebuild; the second half to real-time implementation, cost and capacity accounting and a multiple-testing-adjusted selection. After the sponsor's mid-semester review, which asked for information beyond prices and for methods beyond the published ones, we added news, crowding, large-cap, volume and macro signals, turnover-penalized rebalancing, an execution-cost model, and a value--momentum candidate.
+
+\subsection{Related literature}
+\textit{Momentum and its crashes.} \citet{jegadeesh1993} document the cross-sectional momentum premium. \citet{grundy2001} show that momentum's factor exposures vary with past market returns and propose hedging them. \citet{daniel2016} locate crashes in rebounds after bear markets, when the loser leg's market beta is high, and propose the dynamic rule that is the core of this study.
+
+\textit{Volatility management.} \citet{barroso2015} scale momentum by its realized volatility; \citet{moreira2017} generalize volatility management across factors. \citet{cederburg2020} find that many volatility-managed strategies fail to beat their unmanaged counterparts out of sample, and \citet{barroso2021} show that trading costs erode much of the benefit, a concern central to our design. \citet{bianchi2024} extend the approach to time-varying skewness.
+
+\textit{Value and momentum.} \citet{asness2013value} document the negative correlation between value and momentum premia across asset classes; \citet{asness2013devil} construct the HML Devil factor that uses current prices.
+
+\textit{Crowding, costs and capacity.} \citet{lou2022} infer arbitrage crowding from return comovement. \citet{novymarx2016} and \citet{frazzini2018} estimate anomaly trading costs and capacity; \citet{jones2002} documents that US trading costs were far higher for most of the twentieth century. \citet{almgren2001} and \citet{obizhaeva2013} provide optimal-execution frameworks, and \citet{garleanu2013} derive cost-aware rebalancing toward a moving target.
+
+\textit{Data snooping.} Our maximum-statistic adjustment belongs to the family of \citet{white2000}, \citet{hansen2005} and \citet{romano2005}; we also report the deflated Sharpe ratio of \citet{bailey2014}.
+
+%=====================================================================
+\section{Data and Methodology}\label{sec:method}
+%=====================================================================
+\subsection{Data}
+\begin{table}[H]\centering\caption{Data sources.}\label{tab:data}
+\begin{footnotesize}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.2\textwidth}X}
+\toprule
+\textbf{Source} & \textbf{Coverage} & \textbf{Use} \\
+\midrule
+Daniel--Moskowitz replication package & 1927--2023 & Momentum deciles, benchmark code, replication target \\
+CRSP daily stock file (WRDS, CIZ format) & Jan 2005--Mar 2026 & Stock-level rebuild, holdings, turnover, liquidity, capacity \\
+Kenneth French data library & 1926--2026 & Fama--French factors, market returns, hedges \\
+AQR HML Devil, USA, daily & 1926--Aug 2026 & Value sleeve \citep{asness2013devil} \\
+RavenPack Analytics, Dow Jones (WRDS) & 2000--Mar 2026 & News-sentiment crash signals \\
+FRED (Federal Reserve) & 1954--2026 & VIX, credit spread, Treasury and federal funds rates \\
+\bottomrule
+\end{tabularx}
+\end{footnotesize}
+\end{table}
+
+\subsection{Portfolio construction}
+Each month stocks are sorted on cumulative return from month $t-12$ to $t-2$ into value-weighted deciles; WML is decile 10 less decile 1. Eligibility is tested at formation (CRSP CIZ fields \texttt{SecurityType = EQTY}, \texttt{SecuritySubType = COM}, \texttt{ShareType = NS}; NYSE, AMEX and NASDAQ listing; active; positive market capitalization; observed return). A holdings-and-cash ledger tracks all ten deciles; delisting returns are applied once and proceeds are held as cash until month-end.
+
+The author series is used through December 2023 and our construction from January 2024. Over the 2006--2023 overlap our daily WML correlates 0.98 with the author series (Table~\ref{tab:author}), but our monthly WML averages 0.85\% against 0.68\%, a difference of 0.18 percentage points a month that arises mainly in the loser leg (0.17\% against 0.41\%). Our filter does not impose the U.S.-incorporation flag (\texttt{USIncFlg = Y}) that, together with the three fields above, reproduces the CRSP share-code 10/11 universe; this is the most likely source of the gap. The overlap evidence cannot isolate the effect of this flag, but the construction change may affect performance in the January 2024--March 2026 extension; we flag this wherever the extension is used.
+
+\subsection{Candidate strategies}
+Let $w_t$ denote the dollar exposure to WML decided at the close of day $t-1$ and held on day $t$. Table~\ref{tab:defs} defines the fifteen candidates. The single-sleeve rules (vol-matched WML, the hedged rules, BS2015, downside-volatility scaling, both DM2016 variants, the skew-$t$ rules, the panic overlay and the winners-only books) are scaled in real time by the ratio of the expanding-window volatility of the market to that of the unscaled strategy, after a five-year warm-up, and clipped to $[-2, 4]$. Static WML holds $w=1$, and the value--momentum candidate uses fixed sleeve weights described below. For DM2016,
+\begin{equation}
+w_t \propto \frac{\hat\mu_{t-1}}{\hat\sigma^2_{t-1}}, \qquad \hat\mu_{t-1} = \hat\gamma_0 + \hat\gamma_1\, I^{B}_{t-1}\,\hat\sigma^2_{m,t-1},
+\end{equation}
+where $I^{B}$ equals one when the cumulative market return over the previous 504 trading days is negative, $\hat\sigma^2_{m}$ is the 126-day realized market variance, $\hat\sigma^2$ is the 126-day realized WML variance, and $(\hat\gamma_0,\hat\gamma_1)$ are re-estimated each day by expanding-window least squares. The value--momentum candidate is
+\begin{equation}
+r^{\mathrm{MV}}_t = \tfrac{q_t}{2}\, r^{\mathrm{WML}}_t + \tfrac{q_t}{2}\, r^{\mathrm{HML\,Devil}}_t, \qquad
+q_t = \begin{cases} 1 & \text{if month } t \text{ is not flagged by M3},\\ w^{\mathrm{DM,hedged}}_{\text{formation}} & \text{if month } t \text{ is flagged by M3},\end{cases}
+\end{equation}
+where $w^{\mathrm{DM,hedged}}_{\text{formation}}$ is the DM2016 weight, estimated on factor-hedged WML, at the formation close. The traded sleeves are raw WML and HML Devil; no factor hedge is traded. The scale $q$ equals one on 91\% of trading days, and 101 of 1,096 months are alarm months. This rule is not ``managed WML plus value'': with $q=1$ the momentum sleeve is held at its 50\% weight, and only in alarm months is it scaled by the DM2016 weight.
+
+\begin{table}[H]\centering\caption{Candidate strategies.}\label{tab:defs}
+\begin{scriptsize}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.26\textwidth}X>{\raggedright\arraybackslash}p{0.1\textwidth}}
+\toprule
+\textbf{Strategy} & \textbf{Position rule} & \textbf{Rebalancing} \\
+\midrule
+Static WML & $w=1$ & -- \\
+Vol-matched WML & Constant weight scaled to market volatility & Daily \\
+WML, 3-factor hedged & WML less real-time Fama--French three-factor exposures & Daily \\
+BS2015 vol scaling & $w \propto 1/\hat\sigma_{\mathrm{WML}}$, 126-day realized volatility \citep{barroso2015} & Daily \\
+Downside-vol scaling (cdVol) & $w \propto 1/\hat\sigma^{-}_{\mathrm{WML}}$, 126-day realized downside volatility & Daily \\
+Daily DM2016 & Equation (1) \citep{daniel2016} & Daily \\
+Managed WML (monthly DM2016) & Equation (1), position set at each month-end & Monthly \\
+DM2016 on hedged WML & Equation (1) applied to factor-hedged WML & Daily \\
+Skew-$t$: k + risk & $w \propto \hat\mu/\hat\sigma^2$ with $\hat\mu$ from WML on a constant and skew-$t$ risk ($\sigma\times\rho$) \citep{bianchi2024} & Daily \\
+Skew-$t$: $\mu$ + risk & As above, $\hat\mu$ from WML on the skew-$t$ location and risk & Daily \\
+Skew-$t$: risk $\times$ bear & As above, $\hat\mu$ from WML on a constant and risk $\times I^B$ & Daily \\
+WML + panic overlay & Vol-matched WML, zero in months when $I^B=1$ and market variance is in the top third of its history & Daily \\
+Winners only, hedged & Winner decile less its factor exposures, vol-matched or BS2015-scaled & Daily \\
+\Combo{} (M3-gated 50/50) & Equation (2) & Monthly \\
+\bottomrule
+\end{tabularx}
+\end{scriptsize}
+\end{table}
+
+\subsection{Crash-alarm models}
+A crash month is a month in which WML loses more than 10\%, measured on the authors' monthly series. This series holds the winner and loser legs buy-and-hold within the month; compounding the daily WML series instead rebalances the long--short position every day. The two coincide in most months (correlation 0.98; 65 and 63 crash months over 1935--2023) but can differ in extreme months: in January 2001 losers rose 43\% and winners fell 7\%, so the monthly series lost 49.4\%, while the daily-rebalanced series lost 37.2\%. Strategy P\&L in our ledger applies daily WML returns, which implies trading every day to keep both legs at their target weight; the ledger does not charge this trading, and Section~\ref{sec:costs} quantifies it. The crash models are trained on the monthly series (our construction from 2024), and all crash-month diagnostics in this report use the same definition unless a caption states otherwise. Three ridge-penalized logistic models forecast next month's crash probability from information at the end of the current month: M1 uses $I^B\times\hat\sigma^2_m$; M2 uses $I^B$, $\hat\sigma^2_m$ and their product (the DM2016 state variables); M3 adds 126-day WML volatility and the skew-$t$ risk signal. Predictors are standardized and the penalty is fixed at 1. Models are refit every January on an expanding window that starts in January 1930, and a month is flagged when its forecast exceeds the 90th percentile of the fitted probabilities in the training window. Forecasts for 1935--1949, which the value--momentum candidate uses, come from the same expanding-window procedure with short training windows of five to nineteen years; no full-sample estimate is used, and a truncation test confirms that forecasts are unchanged when later data are removed. Out-of-sample statistics are reported from 1950.
+
+\subsection{Real-time implementation}
+The authors' code normalizes positions with full-sample volatilities. We replaced (i) full-sample scaling by expanding-window scaling after a five-year warm-up, (ii) full-sample forecast coefficients by expanding-window estimates, and (iii) same-close execution by a one-day information lag (information at $t-1$, trade at the close of $t$). Truncation tests check that strategy weights and crash forecasts are unchanged when future data are removed. These steps address the look-ahead sources we identified; they do not exclude look-ahead introduced by research choices, which Section~\ref{sec:reliability} treats as a multiple-testing problem.
+
+\subsection{Cost, borrow and financing ledger}
+Net daily return is
+\begin{equation}
+r^{\mathrm{net}}_t = (1+r^{\mathrm{gross}}_t)\,(1 - c\,\tau_t)\,(1-h_t) - 1 - b_t - f_t,
+\end{equation}
+where $\tau_t$ is dollars traded per dollar of capital, $c$ the trading cost (10 bp per dollar in the base case), $h_t$ hedge-trading cost, $b_t$ borrow fees and $f_t$ financing. One unit of WML is a long position in the winner decile and a short position in the loser decile, each equal to capital; a change $\Delta w$ in exposure therefore trades $2|\Delta w|$. Turnover also includes the monthly re-sort of the deciles, measured from the CRSP ledger from March 2006 and proxied by its 2006--2026 average before then. Borrow is 1.5\% a year on the short loser leg, 0.5\% on short winners when exposure is negative, and 1.5\% on the value short; value-sleeve internal turnover is assumed at 0.44 per month per unit exposure. Financing is an exposure-based proxy applied to $|w|$ above one; it is not a full margin, collateral and stock-level funding model. Omitting the internal re-sort turnover (the ``paper convention'') reduces DM2016's cost drag sharply: the trading cost at which DM2016's net advantage over static WML disappears falls from about 250 bp to about 64 bp once re-sort turnover is charged.
+
+Throughout, ``return'' is the annualized arithmetic mean of daily net returns ($\times 252$), volatility is the annualized standard deviation, maximum drawdown is measured on compounded daily wealth and reported as a positive loss, and monthly statistics compound daily returns within calendar months, except where the authors' monthly WML series is used (crash-state and crash-model tables), as noted.
+
+\subsection{Selection protocol}
+All candidates share 23,126 trading days (January 2, 1935--December 29, 2023). A candidate must (1) beat static WML with an adjusted one-sided $p<0.05$ and no deeper drawdown. (2) Qualifying candidates whose Sharpe ratio is not significantly different from the highest ($p>0.10$) form the tie-break set. (3) The member of the tie-break set with the lowest turnover is selected. Inference uses a joint circular block bootstrap (21-, 63- and 252-day blocks; 2,000 draws each), in which all strategies share the resampled days, with a maximum-statistic adjustment across the family. The 21-day block governs selection. The rule was fixed for the original 14 candidates; the value--momentum candidate was added after its results had been reviewed.
+
+%=====================================================================
+\section{Results}\label{sec:results}
+%=====================================================================
+\subsection{Why momentum crashes}\label{sec:mechanism}
+Crash risk is concentrated in identifiable states (Figure~\ref{fig:mechanism}). Over January 1931--March 2026, 23\% of the 113 ``panic'' months (bear market with high market variance) produced a WML loss worse than 10\%, against 2.7\% of the 742 normal months (Table~\ref{tab:state}). In bear-market rebound months over 1927--2023 the loser portfolio's market beta was 2.17, against 0.69 for winners. Shorting the high-beta loser portfolio therefore creates a strongly negative market exposure, which becomes costly when the market rebounds sharply. Dynamic rules exploit this by cutting exposure when bear-market variance is high.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\textwidth]{figs/fig10_mechanism.pdf}
+\caption{Left: share of months with WML below $-10\%$ by market state, January 1931--March 2026 ($n$ = months per state). Right: conditional market betas of the winner and loser legs in bear markets, 1927--2023.}\label{fig:mechanism}
+\end{figure}
+
+\subsection{Candidate comparison and the rule's output}
+Figure~\ref{fig:dumbbell} compares the fifteen candidates (full results in Table~\ref{tab:headline15}). Costs reorder the family: the skew-$t$ $\mu$ + risk rule has the highest gross Sharpe ratio (1.69) but trades 187 times its capital a year and falls to 0.56 net. The two DM2016 variants lead net of costs (1.09 each), followed by a cluster near 1.0.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.88\textwidth]{figs/fig03_dumbbell.pdf}
+\caption{Gross (open) and net (filled) Sharpe ratios of the fifteen candidates, 1935--2023. Maroon: \combo; blue: managed WML.}\label{fig:dumbbell}
+\end{figure}
+
+\begin{table}[H]\centering
+\caption{Selection steps for \combo.}\label{tab:rule}
+\begin{footnotesize}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.28\textwidth}X>{\raggedright\arraybackslash}p{0.17\textwidth}}
+\toprule
+\textbf{Step} & \textbf{Evidence} & \textbf{Outcome} \\
+\midrule
+1. Beats static WML & Adjusted $p$ = 0.029 (21-day), 0.032 (63-day), 0.046 (252-day); drawdown 23.7\% vs.\ 84.1\% & Passes \\
+2. Compared with the highest Sharpe & Daily DM2016 1.09 vs.\ 0.98; $p$ = 0.29; difference $-0.10$ (95\% interval $-0.30$ to $0.09$) & In tie-break set \\
+3. Lowest turnover in the tie-break set & 11.0x a year vs.\ 21.1x (managed WML) and 24.7x (daily DM2016) & Selected \\
+\bottomrule
+\end{tabularx}
+\end{footnotesize}
+\end{table}
+
+\keyfinding{\textbf{Interpretation.} The rule selects \combo{} through its turnover tie-break, not because it performs best. Managed WML and daily DM2016 have higher Sharpe ratios and remain more resilient under adverse modern costs. A Sharpe difference of $-0.10$ with a 95\% interval from $-0.30$ to $0.09$ is not evidence that the strategies are equally good: the test has little power to distinguish them. The 252-day adjusted $p$-value (0.046) is close to the 5\% threshold, and the candidate was added after its results were reviewed.}
+
+\subsection{Comparison at equal risk}\label{sec:riskmatched}
+Two of the rule's criteria, absolute turnover in step 3 and ``no deeper drawdown'' in step 1, scale with exposure: any strategy passes them more easily at lower volatility. \Combo{} runs at 8.6\% volatility, half that of managed WML (17.3\%). Multiplying each strategy's net returns and turnover ex post by the constant that sets its 1935--2023 volatility to 10\% removes this effect (Table~\ref{tab:riskmatched}, Figure~\ref{fig:badmonths}). This is a risk-standardization diagnostic; it does not re-run positions through the cost ledger and is not a tradable rule.
+
+\begin{table}[H]\centering\caption{Strategies standardized to 10\% volatility, 1935--2023: net returns and turnover multiplied ex post by the scale factor shown. CVaR: mean of the worst 5\% of months. Skewness uses monthly sums of daily returns, which is invariant to scaling. Half WML without gating is omitted: at equal volatility it is identical to static WML.}\label{tab:riskmatched}
+\tabin{tab_riskmatched}
+\end{table}
+
+At equal risk the turnover advantage disappears: 12.7x a year for \combo{} against 12.2x for managed WML and 15.0x for daily DM2016. Applied to the tie-break set, turnover per unit of risk selects managed WML, as does breakeven trading cost (Table~\ref{tab:tiebreak}). Tail differences also narrow: months below $-10\%$ are 3, 4 and 5, and maximum drawdowns 27\%, 35\% and 26\%. Among the three headline strategies, \combo{} has the smallest worst month ($-17.9\%$, against $-25.5\%$ for managed WML and $-18.5\%$ for daily DM2016), while daily DM2016 has the smallest maximum drawdown (26.4\% against 27.3\%); other candidates in Table~\ref{tab:riskmatched} have smaller worst months. We report the rule's output as recorded; on a risk-adjusted reading of the same criteria the preferred rule is managed WML.
+
+\begin{table}[H]\centering\caption{Tie-break set ranked by turnover at 10\% volatility, 1935--2023.}\label{tab:tiebreak}
+\tabin{tab_tiebreak}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\textwidth]{figs/fig04_badmonths.pdf}
+\caption{Months with a loss worse than $-10\%$, 1935--2023, net of costs: at actual positions (left) and with net returns standardized ex post to 10\% volatility (right).}\label{fig:badmonths}
+\end{figure}
+
+\subsection{Sources of the combination's performance}\label{sec:sources}
+Two mechanisms could explain the combination's results: diversification with value, and gating by the crash alarm. Table~\ref{tab:controls} separates them with a two-by-two design (half WML or WML + value; with or without M3 gating) and adds managed WML + value, a 50/50 allocation to managed WML and HML Devil.
+
+\begin{table}[H]\centering\caption{Control strategies, 1935--2023, net of costs. Turnover for the half-WML controls covers the momentum sleeve only.}\label{tab:controls}
+\tabin{tab_controls}
+\end{table}
+
+Gating contributes: with value held fixed, the gated rule's net Sharpe ratio exceeds the ungated mix by 0.20 (95\% interval 0.06 to 0.34; Table~\ref{tab:bootci}). These controls were added after the formal comparison, and their intervals are not adjusted for the wider search. The value sleeve contributes 0.10 over the gated half-WML rule (interval $-0.02$ to $0.22$), an effect that is economically meaningful but not statistically significant, and its return contribution is small (8.48\% against 8.31\% a year): most of the improvement comes from lower volatility through diversification. To attribute the gating effect to M3, we replaced it with a simpler gate that flags a month when month-end market variance exceeds the 90th percentile of its expanding history, with the same DM2016 scaling in flagged months (Table~\ref{tab:gate}). The variance gate flags 63 months over 1935--2023 (42 of them also flagged by M3) and earns a net Sharpe ratio of 0.90; the M3 gate's advantage over it is 0.09 (95\% interval 0.00 to 0.18), at the margin of significance and subject to the same caveat on unadjusted intervals. M3 does not rank crash months better than market variance (Section~\ref{sec:failures}), yet it gates slightly better in trading, plausibly because it flags more months (101) and combines the bear-market state with variance.
+
+Managed WML + value has the highest net Sharpe ratio of any rule examined (1.13), one month below $-10\%$ and positive monthly skewness (0.83). It was constructed after the formal comparison and is therefore a hypothesis for forward testing, not a selected result.
+
+\paragraph{Why value may offset momentum crashes.} Table~\ref{tab:mechanism} and Figure~\ref{fig:valuemech} present evidence consistent with an offset. The monthly correlation between WML and HML Devil is $-0.50$ overall and $-0.60$ in bear-market rebound months, when WML averages $-5.0\%$ a month and HML Devil $+2.6\%$. HML Devil was positive in nine of the ten worst WML months (Table~\ref{tab:worstvalue}), and gained 82\% over the March--September 2009 rebound while WML lost 83\%. A plausible mechanism is that after a bear market cheap stocks overlap with the high-beta losers that momentum is short, so the value sleeve is long the stocks that drive the crash; without value-portfolio holdings we cannot verify the overlap directly. The magnitudes in the AQR file are large but consistent in sign with the Fama--French HML: over the 2009 rebound HML Devil gained 82\% against 33\% for HML, and in April 2009 27\% against 5\%; HML Devil marks book-to-price with current prices, which amplifies value returns in sharp reversals \citep{asness2013devil}. The two value series have a monthly correlation of 0.82.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.62\textwidth]{figs/fig18_valuemech.pdf}
+\caption{Mean monthly returns of WML and HML Devil by market state, 1935--March 2026. Bear market: negative cumulative market return over the prior 24 months.}\label{fig:valuemech}
+\end{figure}
+
+A regression of the combination's daily returns on the Fama--French factors, static WML and HML Devil gives loadings of 0.35 on WML and 0.40 on HML Devil and an intercept indistinguishable from zero ($t=-0.02$), 1935--2023. The loadings are below the average sleeve weight of 0.47, plausibly because exposure is reduced in alarm months, when factor returns are most volatile and carry most weight in a least-squares fit; regression coefficients are not time-averaged holdings. The regression detects no statistically significant intercept; the results are consistent with a factor-exposure explanation of the combination's return, but do not prove that it earns no additional return. Its documented benefit is in risk.
+
+\subsection{Value-sleeve cost assumptions and design robustness}
+The value sleeve's turnover and borrow are assumptions, so the relevant question is how far they can deteriorate before value adds nothing. Figure~\ref{fig:valuecost} and Table~\ref{tab:valuegrid} vary them independently. Borrow is the binding assumption: at 0.44 turnover a month, the combination's net Sharpe ratio falls to 0.90 at 3\% borrow and to that of the gated half-WML rule (0.88) at about 3.4\%; doubling turnover alone costs only 0.03. The design is moderately robust (Table~\ref{tab:selrobust}): replacing HML Devil with the Fama--French HML gives 0.97; momentum shares of 25\% and 75\% give 0.76 and 0.93; removing the gate gives 0.79.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.66\textwidth]{figs/fig17_valuecost.pdf}
+\caption{Net Sharpe ratio of \combo{}, 1935--2023, against the assumed value-sleeve borrow fee and turnover. Dashed line: the gated half-WML rule without value.}\label{fig:valuecost}
+\end{figure}
+
+\subsection{Risk profile over time}
+At equal volatility, managed WML compounds to the highest wealth and \combo{} below it (Figure~\ref{fig:wealth}); at equal risk the deepest drawdowns are 27\% for \combo, 35\% for managed WML and 51\% for static WML (Figure~\ref{fig:drawdown}). Dynamic scaling also improves the shape of the return distribution: monthly skewness is $-0.90$ for static WML, 0.11 for managed WML, 0.00 for \combo{} and 0.83 for managed WML + value (Table~\ref{tab:tail}). Figure~\ref{fig:exposure} shows the exposures. Managed WML's exposure peaked at 2.7x in July 2007, in a calm bull market, and had fallen to about zero by the March 2009 rebound. Because exposure is highest when forecast variance is lowest, the rule is vulnerable to a crash that is not preceded by rising variance; the worst month in the sample, January 2001 ($-49\%$), was flagged by none of our models (Table~\ref{tab:worst10}).
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.9\textwidth]{figs/fig16_wealth.pdf}
+\caption{Growth of \$1 with net returns standardized ex post to 10\% volatility (1935--2023 estimate; not tradable), 1935--March 2026 (log scale). The dotted line marks the end of the selection sample.}\label{fig:wealth}
+\end{figure}
+\begin{figure}[H]\centering
+\includegraphics[width=0.9\textwidth]{figs/fig05_drawdown.pdf}
+\caption{Drawdown from previous peak with net returns standardized ex post to 10\% volatility (not tradable), monthly, 1935--March 2026.}\label{fig:drawdown}
+\end{figure}
+\begin{figure}[H]\centering
+\includegraphics[width=0.9\textwidth]{figs/fig02_exposure.pdf}
+\caption{Exposure of managed WML and scale $q$ of \combo, month-end, 2000--March 2026.}\label{fig:exposure}
+\end{figure}
+
+\begin{table}[H]\centering\caption{Distribution of monthly net returns, 1935--2023, at actual positions. Skewness and kurtosis use monthly sums of daily returns (invariant to scaling); CVaR compounds daily returns.}\label{tab:tail}
+\tabin{tab_tail}
+\end{table}
+
+\subsection{Implementation costs}\label{sec:costs}
+Over March 2006--March 2026, the window in which re-sort turnover is measured, the combination and managed WML have similar net Sharpe ratios at base costs (0.58 and 0.60; Figure~\ref{fig:scenarios}). Breakeven trading costs are 71 bp and 83 bp per dollar traded, against 57 bp for static WML. With 20 bp trading costs, doubled borrow fees and 1\% financing combined, the combination falls to 0.37 and managed WML to 0.45 (Table~\ref{tab:sens}).
+
+A flat 10 bp is optimistic for most of the selection sample: \citet{jones2002} documents far higher costs before the deregulation of commissions in 1975, and momentum's loser leg concentrates small, high-beta stocks. Table~\ref{tab:tvcost} applies a stylized schedule informed by that evidence (75 bp before 1975, 30 bp in 1975--1999, 10 bp from 2000) and a doubled schedule. Under the first, net Sharpe ratios over 1935--2023 roughly halve; managed WML (0.54), \combo{} (0.52) and the panic overlay (0.50) have the highest point estimates; the estimates are close, and without paired tests of their differences under this schedule the evidence does not establish a reliable ranking among them. Under the second, the ranking changes: the panic overlay (0.13), hedged WML (0.07) and static WML (0.06) have the highest point estimates, managed WML falls to $-0.07$, and the volatility-timing rules (both DM2016 variants, BS2015, downside-volatility scaling, the skew-$t$ rules) and \combo{} all have negative net Sharpe ratios. The answer to RQ1 therefore depends on pre-1975 trading costs: at moderate historical costs dynamic scaling retains an advantage over static holding; at costs twice as high it does not. Time-varying spread estimates \citep{corwin2012,abdi2017} would replace the schedule with measured costs.
+
+\paragraph{Daily rebalancing of the legs.} Strategy P\&L applies each day's WML return to a weight set at the previous close, which assumes that both legs are reset to that weight of capital every day. The ledger charges changes in the weight and the monthly re-sort, but not these daily resets. We bound the omitted trading (Table~\ref{tab:legreb}). The lower bound only restores dollar neutrality, $|c_{t-1}|\,|r_{W,t}-r_{L,t}|/(1+g_t)$; the upper bound resets both legs to the target weight, $|c_{t-1}|\,(|r_{W,t}-g_t|+|r_{L,t}-g_t|)/(1+g_t)$, where $c$ is the WML weight, $r_W$ and $r_L$ the winner and loser returns and $g$ the strategy's gross return. Value-weighted legs need no trading within a leg. For the value sleeve, whose legs we do not observe, both bounds use $|r_{V,t}|$; rebalancing of factor hedges is not included. For managed WML the omitted turnover is 1.7 to 6.2 times capital a year, against 21.1 in the ledger. At 10 bp it lowers net Sharpe ratios by at most 0.04 and changes no conclusion. Under the 75/30/10 bp schedule it lowers managed WML from 0.54 to 0.36--0.50, \combo{} from 0.52 to 0.38--0.45 and static WML from 0.38 to 0.27--0.34: the advantage of dynamic scaling over static holding remains, but the long-sample levels are lower than Table~\ref{tab:tvcost} reports. Under the doubled schedule every rule in the table loses money at the upper bound. Holding the legs buy-and-hold within the month, as the authors' monthly series does, would avoid most of this trading at the cost of letting leg weights drift.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.9\textwidth]{figs/fig06_scenarios.pdf}
+\caption{Net Sharpe ratio by cost scenario, March 2006--March 2026. ``All adverse'' combines 20 bp trading, doubled borrow and 1\% financing; the pre-2006 turnover stress has no effect in this window.}\label{fig:scenarios}
+\end{figure}
+
+\begin{table}[H]\centering\caption{Net Sharpe ratio, 1935--2023, under flat and time-varying trading-cost schedules (bp per dollar traded before 1975 / 1975--1999 / from 2000). Borrow fees unchanged. Pre-2006 internal re-sort turnover is a proxy, so the schedules' effect also depends on that proxy.}\label{tab:tvcost}
+\tabin{tab_tvcost}
+\end{table}
+
+\subsection{Capacity and execution}
+Capacity is estimated from the 95th-percentile position size relative to average daily volume (ADV) at a 10\% participation cap; the loser leg binds (Figure~\ref{fig:execution}). Managed WML supports about \$32 million with one-day execution and \$159 million with five-day execution. This capacity is the fund size at which the 95th-percentile month's orders can be fully executed within the participation cap; it is a tail criterion. The execution simulation instead reports the share of requested dollar volume executable across all months: a \$100 million fund can execute 89.7\% of its requested dollar volume within one day, but not all of it in the largest months. A square-root impact scenario, $\text{cost} = 10\,\text{bp} + \eta\,\sigma\sqrt{q/(D\cdot \text{ADV})}$ with an illustrative $\eta=0.5$, gives total annual costs for a \$100 million fund of 301 bp of AUM with one-day execution, 213 bp with three-day and 186 bp with five-day execution (Table~\ref{tab:aum}). These are 20--32\% of managed WML's gross return of about 930 bp a year over 2006--2026. The decline in impact with the horizon follows mechanically from the square-root function and equal slicing; the scenario is not calibrated and ignores the cost of delay. \citet{almgren2001} and \citet{obizhaeva2013} provide the theoretical trade-off between impact and timing risk that a calibrated model would use. Deducting the modelled temporary impact from managed WML's 2006--2026 net return gives an approximate net Sharpe ratio of 0.57 at \$10 million, 0.52 at \$100 million and 0.43 at \$500 million with five-day execution, against 0.60 before impact (Table~\ref{tab:capcurve}); the approximation ignores delay costs and holds positions fixed. One extra day of delay, re-run inside the same cost ledger, changes managed WML's net Sharpe ratio from 1.088 to 1.084 over 1935--2023 (Table~\ref{tab:lag}).
+
+\keyfinding{\textbf{Scope.} Capacity, execution schedules and the delay test cover the momentum rules. The capacity of value-diversified rules cannot be estimated: AQR publishes HML Devil as factor returns, without the holdings and volumes required.}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\textwidth]{figs/fig14_execution.pdf}
+\caption{Left: capacity range, 1- to 5-day execution at 10\% of ADV. Right: modelled annual execution cost for a \$100 million fund by execution horizon, March 2006--March 2026, against managed WML's gross return.}\label{fig:execution}
+\end{figure}
+
+\subsection{Is the timing gain decaying?}
+We define the timing gain as a rule's Sharpe ratio less that of real-time volatility-scaled WML (daily rules, before costs). For daily DM2016 it falls from 0.49 over 1935--2015 to 0.23 over 2016--March 2026; BS2015 and downside-volatility scaling show similar declines (Figure~\ref{fig:decay}). The confidence intervals of the changes include zero (DM2016 $p=0.28$): the evidence points to weakening rather than established failure, consistent with the out-of-sample fragility documented by \citet{cederburg2020}. The estimated break date is sensitive to 2009, and only five rebound months have occurred since 2016. In January 2024--March 2026 managed WML had a net Sharpe ratio of 0.73 against 0.83 for static WML during a low-volatility rally, and the combination 0.88 with a deeper drawdown than managed WML (20\% against 8\%); these figures embed the construction change described in Section~\ref{sec:method} (Figure~\ref{fig:recent}). The combination behaved differently in the extension: its volatility was 17.5\%, twice its historical 8.6\%; no month was flagged, so $q$ stayed at one; and its deepest drawdown of 2006--2026 (20.4\%) occurred within it.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.55\textwidth]{figs/fig08_decay.pdf}
+\caption{Change in timing gain (Sharpe ratio less that of volatility-scaled WML, daily rules, before costs), 2016--March 2026 minus 1935--2015, with 95\% block-bootstrap intervals.}\label{fig:decay}
+\end{figure}
+\begin{figure}[H]\centering
+\includegraphics[width=0.55\textwidth]{figs/fig09_recent.pdf}
+\caption{Growth of \$1, January 2024--March 2026, net of costs. The period embeds the 2024 construction change.}\label{fig:recent}
+\end{figure}
+
+%=====================================================================
+\section{Reliability and Inference}\label{sec:reliability}
+%=====================================================================
+\paragraph{Replication.} The authors' code was translated to Python and reproduces their eight daily and monthly series with zero maximum absolute error. On a common 1935--2023 sample, real-time scaling lowers the DM2016 Sharpe ratio before costs from 1.40 to 1.33 (Table~\ref{tab:b2common}); the ranking of the four benchmark rules is unchanged. The treatment of missing delisting returns changes Sharpe ratios by at most 0.001.
+
+\paragraph{Out-of-sample evidence.} Selection uses 1935--2023 only; January 2024--March 2026 was observed during development. The skew-$t$ repair and the turnover penalty were chosen on design samples and evaluated once on later data; crash models are refit annually.
+
+\paragraph{Sampling uncertainty and data snooping.} Bootstrap 95\% intervals for net Sharpe ratios are about $\pm0.25$ (Table~\ref{tab:bootci}). The family adjustment covers the fifteen formal candidates, but the semester tested more: skew-$t$ variants, crash models, about thirty alternative signals and design choices. Treating the research as 50 or 100 trials, the deflated Sharpe ratio of \citet{bailey2014} exceeds 0.99 for both DM2016 variants and \combo{} (Table~\ref{tab:dsr}). This is an auxiliary diagnostic under the assumed number of trials and the DSR approximation (the variance of trial Sharpe ratios is taken across the fifteen candidates; serial correlation is not modelled); it indicates that the Sharpe ratios are positive, not that one rule beats another, and it does not guarantee robustness to every research choice. The more relevant question is whether dynamic scaling beats static WML: the difference for managed WML is 0.45 (95\% interval 0.22 to 0.69), none of 2,000 bootstrap draws is at or below zero, and the normal-approximation one-sided $p$-value of about 0.0001 would survive a Bonferroni correction for 100 trials (threshold 0.0005) at 10 bp costs.
+
+\paragraph{Alarm and AUC uncertainty.} Crash months in this paragraph follow the crash models' definition (Section~\ref{sec:method}). AUC estimates carry wide intervals: with 21--55 crash months per signal, 95\% intervals \citep{hanley1982} span roughly $\pm0.10$ to $\pm0.13$ (Tables~\ref{tab:news}--\ref{tab:ns}). Paired tests against market variance on the same months \citep{delong1988} find no signal that beats market variance (Table~\ref{tab:delong}). The VIX matches it ($+0.00$, $p=0.97$), followed by credit spreads ($-0.03$, $p=0.38$) and negative-news share ($-0.09$, $p=0.16$). Five of the ten signals are worse at the nominal 5\% level, and three remain so after a Bonferroni correction for ten tests. These are nominal tests: they are not adjusted for the wider search, and, like the AUC intervals, they treat months as independent although signals and crash months are serially correlated. The M3 alarm has a precision of 25\% and a recall of 38\% over 1935--2023, against a base rate of 6\% (Table~\ref{tab:confusion}): three of four alarms are false, and most crashes are missed, although the largest are flagged.
+
+\paragraph{Robustness.} For daily DM2016 the rule ranks first among the four classic rules under all nine parameter variants and all six momentum definitions tested, and beats volatility-matched WML in all ten decades since 1927 (Table~\ref{tab:robust}). For \combo, Table~\ref{tab:selrobust} reports weights, value factor, cost and gating variants.
+
+\paragraph{Validation.} The validation command, \texttt{validate\_all.py}, reruns notebooks A--K and their add-ons, runs accounting, strategy, execution, value--momentum and selection tests, verifies the full ledger and audits key metrics against an earlier reference (Appendix~\ref{app:record}). The results in this report come from a run with the skip-pipeline option that reused the full rerun of notebooks A--H, J and K and recomputed notebook I; all twelve checks passed. The command does not rerun the news, macro and turnover-control studies or rebuild the dashboard bundle and this report, which have their own documented steps.
+
+%=====================================================================
+\section{Conclusions}\label{sec:conclusions}
+%=====================================================================
+\begin{table}[H]\centering\caption{Answers to the research questions.}\label{tab:rq}
+\begin{scriptsize}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.2\textwidth}X>{\raggedright\arraybackslash}p{0.16\textwidth}>{\raggedright\arraybackslash}p{0.12\textwidth}}
+\toprule
+\textbf{Question} & \textbf{Answer} & \textbf{Evidence} & \textbf{Confidence} \\
+\midrule
+RQ1. Does real-time exposure management reduce crash losses net of costs? & Yes at 10 bp and at moderate historical costs: managed WML 1.09 vs.\ 0.64 (difference 0.45, interval 0.22--0.69); $+9\%$ vs.\ $-83\%$ in the 2009 rebound. Not at doubled historical costs, under which it loses money over 1935--2023. Charging daily leg rebalancing lowers managed WML to 0.36--0.50 and static WML to 0.27--0.34 under the 75/30/10 schedule. & Tables~\ref{tab:glance}, \ref{tab:tvcost}, \ref{tab:bootci}, \ref{tab:legreb} & High at 10 bp; conditional on pre-1975 costs and the uncharged leg rebalancing \\
+RQ2. Which rule does the protocol choose, and is the choice robust? & The rule selects \combo{} by absolute turnover; at equal risk managed WML has the lowest turnover and the highest breakeven in the tie-break set. Sharpe differences within the set are not significant. & Tables~\ref{tab:rule}, \ref{tab:riskmatched}, \ref{tab:tiebreak} & Moderate; the choice is scale-dependent \\
+RQ3. Does value diversification help, and through which channel? & Value reduces volatility and tail losses (correlation $-0.60$ in rebounds); its Sharpe increment over gated half WML is 0.10 (not significant). Gating adds 0.20, and M3 gates 0.09 better than a variance-only gate. & Tables~\ref{tab:controls}, \ref{tab:mechanism}, \ref{tab:gate} & Moderate; post hoc controls; value costs assumed \\
+RQ4. Does information beyond prices add out of sample? & No signal beats market variance on the same months; five of ten are worse in nominal tests, three after a Bonferroni correction. & Tables~\ref{tab:delong}, \ref{tab:wf} & Moderate; short samples, nominal tests \\
+RQ5. What fund size, at what cost? & \$32--159 million for managed WML by the tail criterion; approximate net Sharpe 0.57, 0.52 and 0.43 at \$10, \$100 and \$500 million (2006--2026). Value-diversified capacity unknown. & Tables~\ref{tab:aum}, \ref{tab:capcurve} & Low to moderate; impact uncalibrated \\
+\bottomrule
+\end{tabularx}
+\end{scriptsize}
+\end{table}
+
+%=====================================================================
+\section{Recommendation and Deliverable Status}\label{sec:use}
+%=====================================================================
+\keyfinding{\textbf{Recommendation.} Adopt managed WML (monthly DM2016) as the primary rule for managing momentum exposure, recognizing that its long-run advantage over static holding depends on trading costs; test value-diversified variants (\combo{} and managed WML + value) in a forward record before any allocation; resolve the value-sleeve cost and capacity assumptions with stock-level data.}
+
+\begin{table}[H]\centering\caption{Status of deliverables.}\label{tab:use}
+\begin{footnotesize}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.32\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}X}
+\toprule
+\textbf{Deliverable} & \textbf{Status} & \textbf{Basis and limits} \\
+\midrule
+CRSP momentum rebuild, cost-aware ledger, validation suite & Validated & Twelve automated checks; documented reproduction steps \\
+Managed WML: back-test, cost stress, capacity, delay sensitivity & Validated, historical & Costs and borrow are scenarios; advantage over static WML not robust to doubled pre-2000 costs; no live fills \\
+Dashboards (presentation and technical review) & Ready & Read a derived bundle; no raw data required to view \\
+Value-diversified rules & Prototype & Value costs assumed; capacity unknown; \combo{} selected retrospectively \\
+Execution-cost model & Prototype & Impact coefficient not calibrated; delay cost not modelled \\
+Crash models, news, macro, large-cap and crowding signals & Experimental & No out-of-sample increment over market variance in our tests \\
+Skew-$t$ repair, turnover-penalized rebalancing & Not recommended & Documented negative results \\
+\bottomrule
+\end{tabularx}
+\end{footnotesize}
+\end{table}
+
+%=====================================================================
+\section{Unsuccessful Approaches, Blockers and Lessons}\label{sec:failures}
+%=====================================================================
+\subsection{Approaches that did not improve on the benchmark}
+\begin{table}[H]\centering\caption{Unsuccessful approaches, under the signals, parameters, samples and costs tested.}\label{tab:failures}
+\begin{scriptsize}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.2\textwidth}>{\raggedright\arraybackslash}p{0.24\textwidth}X}
+\toprule
+\textbf{Approach} & \textbf{Hypothesis} & \textbf{Result} & \textbf{Lesson} \\
+\midrule
+Skew-$t$ signals \citep{bianchi2024} & Time-varying skewness forecasts crashes better than volatility & Replicated exactly; $\mu$ + risk gross 1.69, net 0.56 at 187x turnover; all variants negative in 2024--26 ($-1.79$); a pre-selected standardized repair gives $+0.52$, below DM2016 (0.78) & Evaluate signals net of costs; fast signals did not pay for their turnover here \\
+Turnover-penalized rebalancing & A turnover penalty \citep{garleanu2013} saves more in costs than it loses in tracking & Penalty chosen on 2006--15 lowers 2016--26 net Sharpe from 0.82 to 0.63 while turnover falls from 5.0x to 3.6x & Momentum signals decay quickly; at our cost levels tracking the target dominated \\
+Combined crash model (M3) & Five predictors rank crash months better than one & Out-of-sample AUC 0.76 vs.\ 0.79 for market variance alone (1950--2023) & Add predictors only with demonstrated increment \\
+Crowding & Crowded momentum crashes more \citep{lou2022} & Turnover crowding AUC 0.47; comomentum 0.65 vs.\ 0.74 for momentum volatility (2006--26) & Public volume data are a weak crowding proxy \\
+News sentiment (RavenPack) & News adds crash information beyond prices & Negative-news share AUC 0.65 vs.\ 0.74 for market variance on the same months; adding news lowers walk-forward AUC (0.67 to 0.58) & Monthly aggregates largely duplicate market variance \\
+Macro, large-cap and volume & Sponsor's suggestions: rates, large caps, exit volume & VIX 0.74 and credit 0.71 vs.\ 0.74 and 0.74 for market variance on the same months; every group lowers walk-forward AUC & One lead: mega-cap share of the loser leg \\
+Quintile portfolios & Broader legs are more robust & Sharpe 0.21 vs.\ 0.39 for deciles (2006--26) & In our sample the premium is concentrated in the extreme deciles \\
+\bottomrule
+\end{tabularx}
+\end{scriptsize}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\textwidth]{figs/fig11_auc.pdf}
+\caption{Crash-month AUC of early-warning signals with 95\% intervals \citep{hanley1982}. Grey bars are the benchmark on the same months; 0.5 is a random ranking.}\label{fig:auc}
+\end{figure}
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\textwidth]{figs/fig12_skewt.pdf}
+\caption{Skew-$t$ rules. Left: gross and net Sharpe ratios, 1935--2023. Right: gross Sharpe ratio of signal variants, January 2024--March 2026; maroon is the pre-selected repair.}\label{fig:skewt}
+\end{figure}
+
+\subsection{Status of the negative findings}
+\begin{itemize}
+\item \textbf{Not recommended under current designs.} High-frequency skew-$t$ timing, turnover-penalized rebalancing at our cost levels, quintile construction, and monthly aggregate news and macro indicators as additions to market-state signals. These conclusions hold for the specifications, samples and costs tested; they do not show that the underlying information is absent.
+\item \textbf{Inconclusive because of data or design; worth re-testing.} Crowding, which requires positioning or securities-lending data; the mega-cap share of the loser leg (halving DM2016 when it is high lifts the Sharpe ratio from 0.53 to 0.61, 2006--2026, before costs, but is one of 22 combinations tested on 22 crash months); and a gate based on market variance alone.
+\item \textbf{Not yet tested.} Event-level news around formation dates; holdings-based measures of institutional selling; international momentum samples.
+\end{itemize}
+
+\subsection{Blockers}\label{sec:blockers}
+\begin{table}[H]\centering\caption{Blockers and their resolution.}\label{tab:blockers}
+\begin{footnotesize}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.2\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}X}
+\toprule
+\textbf{Blocker} & \textbf{Attempted} & \textbf{Status} & \textbf{Resolution} \\
+\midrule
+No value-sleeve holdings & Assumed turnover and borrow; boundary analysis (Figure~\ref{fig:valuecost}) & Open & Value portfolio built from CRSP and Compustat, or holdings from the sponsor \\
+No securities-lending data & Flat, size-tiered and stressed borrow scenarios & Open & Fees, availability and recall history from Occudo \\
+No untouched holdout & Observed extension labelled; walk-forward and design/evaluation splits & Open & Dated forward paper-trading record from January 2027 \\
+\bottomrule
+\end{tabularx}
+\end{footnotesize}
+\end{table}
+Three further limitations are not blockers and can be removed next semester: pre-2006 re-sort turnover is a proxy only because our CRSP extract starts in 2005; the share-code universe can be matched exactly with the incorporation flag; and the daily rebalancing of the legs, bounded in Section~\ref{sec:costs}, should be charged inside the ledger.
+
+\subsection{Lessons for the next cohort}
+\begin{enumerate}
+\item \textbf{Register candidates and the holdout before testing.} The retrospective entry of the value candidate is the main weakness of the formal comparison.
+\item \textbf{Make selection criteria scale-invariant.} Turnover and drawdown should be compared at equal risk.
+\item \textbf{Build the cost ledger before comparing signals.} Several signals lost their gross advantage once internal re-sort turnover was charged.
+\item \textbf{Request sponsor data early.} Lending fees, holdings and the target-fund profile bound every implementation claim.
+\item \textbf{Automate validation from the start.} Automated checks detected a path error and an information-lag change that manual review missed.
+\end{enumerate}
+
+%=====================================================================
+\section{Research Plan for Next Semester}\label{sec:next}
+%=====================================================================
+\newcommand{\projectcard}[6]{\par\noindent\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.17\textwidth}X}
+\toprule \multicolumn{2}{l}{\textbf{#1}} \\ \midrule
+Question & #2 \\ Deliverable & #3 \\ Acceptance criterion & #4 \\ Dependencies & #5 \\ Evidence & #6 \\ \bottomrule
+\end{tabularx}\par\medskip}
+{\footnotesize
+\projectcard{Project 1 (priority 1). Forward paper-trading record}
+{Do managed WML and the value-diversified variants perform out of sample as the back-test implies, at the costs actually incurred?}
+{Monthly ex-ante signal log from January 2027 for managed WML, \combo{} and managed WML + value; monthly reconciliation of realized against modelled costs.}
+{Signals recorded before each trade in every month; reconciliation tolerance agreed with the sponsor in advance.}
+{Sponsor cost and lending inputs; existing platform.}
+{Retrospective selection; timing gain lower after 2016 ($p=0.28$). A forward record provides independent evidence but does not remove the retrospective character of past choices.}
+\projectcard{Project 2 (priority 2). Value-diversified rules: implementation and attribution}
+{What do the value sleeve's trades cost and how large can value-diversified rules be; is gating by M3 better than gating by market variance alone?}
+{Stock-level value portfolio with measured turnover, borrow and capacity; pre-registered comparison of static, market-variance-gated and M3-gated combinations.}
+{Capacity and cost estimates for the full combination on the same basis as managed WML.}
+{CRSP and Compustat access or sponsor holdings data.}
+{Value borrow above about 3.4\% removes the value contribution (Figure~\ref{fig:valuecost}); gating adds 0.20 to net Sharpe.}
+\projectcard{Project 3 (priority 3). Two mechanism-driven information tests}
+{Does mega-cap concentration in the loser leg, or event-level news around formation dates, predict crash risk beyond market variance?}
+{Pre-registered tests on the full CRSP history (1927 onward) and on event-level RavenPack data, net of costs.}
+{Increment in walk-forward AUC over market variance and in net Sharpe ratio in a pre-specified window. A null result is an acceptable deliverable.}
+{Full-history CRSP extract; RavenPack access.}
+{Mega-cap lead (0.53 to 0.61); the sponsor's examples of crashes around news and concentration in large stocks.}
+}
+In parallel, three data tasks remove documented limitations: a full-history CRSP extract to measure pre-2006 turnover, the incorporation flag to match the share-code universe, and time-varying spread estimates. International momentum factors from the Kenneth French library offer an independent out-of-sample test. A successful semester ends with at least four months of forward record, a capacity range for value-diversified rules, a decision on the gating mechanism, and documented results of the two information tests, including null results. The next cohort will need WRDS access (CRSP, RavenPack and, ideally, Compustat), the AQR HML Devil file, Python 3.12 and the sponsor inputs in Section~\ref{sec:continuation}.
+
+%=====================================================================
+\section{Continuity and Handoff}\label{sec:handoff}
+%=====================================================================
+\begin{table}[H]\centering\caption{Handoff materials (paths relative to the project repository).}\label{tab:handoff}
+\begin{footnotesize}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.3\textwidth}>{\raggedright\arraybackslash}p{0.33\textwidth}X}
+\toprule
+\textbf{Material} & \textbf{Location} & \textbf{Status} \\
+\midrule
+Data sources and access instructions & \texttt{data/README.md}, \texttt{docs/reproduction.md} & Complete; licensed data held locally \\
+Code and repository & \texttt{src/p053/}, \texttt{notebooks/01--11}, \texttt{scripts/} & Complete \\
+Installation and execution & \texttt{README.md}, \texttt{run\_all.py}, \texttt{validate\_all.py} & Main pipeline automated; later studies by documented scripts \\
+Models, parameters, assumptions & \texttt{configs/config.yaml}, \texttt{docs/project\_map.md}, Table~\ref{tab:defs} & Complete \\
+Experiments, including unsuccessful & \texttt{docs/research/}, \texttt{results/}, Section~\ref{sec:failures} & Complete \\
+Known limitations and blockers & \texttt{docs/validation\_status.md}, Sections~\ref{sec:reliability}--\ref{sec:failures} & Current \\
+Dashboards & \texttt{app/main.py} (two pages) & Ready \\
+Prioritized recommendations & Section~\ref{sec:next} & Complete \\
+\bottomrule
+\end{tabularx}
+\end{footnotesize}
+\end{table}
+A new cohort can begin by reading \texttt{README.md}, confirming the environment with
+\begin{lstlisting}[language=bash]
+python validate_all.py --skip-pipeline
+\end{lstlisting}
+opening the dashboards, and using \texttt{docs/project\_map.md}, which maps each reported figure to its notebook and output file.
+
+%=====================================================================
+\section{Sponsor Continuation Proposal}\label{sec:continuation}
+%=====================================================================
+This semester produced the reusable core of the program: a validated stock-level platform, a cost ledger and a selection protocol through which any momentum variant can be evaluated, together with a primary rule that is profitable at modern costs and under moderate historical cost assumptions, and a value-diversified alternative whose offset to momentum crashes is documented in factor returns. The questions that remain, whether timing still works out of sample and what the value sleeve costs to trade, require forward data and sponsor inputs that a second semester can obtain at low marginal cost.
+
+We request three commitments from Occudo: (1) securities-lending data, or representative ranges, for fees, availability and recall in the momentum and value short legs; (2) a target-fund profile, including the intended use of the results, AUM, volatility target and loss and cost tolerances, which determine the selection criterion and capacity test; and (3) a 30-minute monthly review of signals, execution assumptions and the paper ledger.
+
+\paragraph{Principal reason for continuation.} The fixed cost of the platform has been incurred; one further semester with the sponsor's lending and cost data and a dated forward record would test the historical result at the costs the sponsor actually faces, which is the question on which the evidence now turns.
+
+%=====================================================================
+\section{Team Contributions}\label{sec:team}
+%=====================================================================
+The analysis is organized in eleven workstreams, labelled A--K after the notebooks that implement them (01--11): A, momentum portfolio construction from CRSP; B2, real-time benchmark rules; C, skew-$t$ crash risk; D, costs, hedging and capacity; E, crash mechanism and hedge significance; F, crowding and reversal; G, borrow and robustness; H, crash-alarm models and winner-only rules; I, final framework and candidate selection; J, timing decay and state attribution; K, execution and capacity. Each member presented the workstreams listed below at the sponsor review.
+
+\begin{table}[H]\centering\caption{Contributions by member.}\label{tab:team}
+\begin{footnotesize}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.13\textwidth}X}
+\toprule
+\textbf{Member} & \textbf{Workstreams} & \textbf{Contribution} \\
+\midrule
+Haixin Shen & A, B2 & Rebuilt the momentum portfolios from CRSP with delisting and eligibility rules; replicated the four benchmark rules; implemented real-time (expanding-window) scaling and the one-day information lag. \\
+Kathryn Lee & C & Replicated the skew-$t$ crash-risk model of \citet{bianchi2024}, diagnosed why it fails out of sample, and specified the pre-selected repair and look-back robustness tests. \\
+Michael Wang & D, G & Built the full cost convention (trading, borrow and financing), borrow scenarios, factor hedging, signal-decay and parameter-robustness analyses. \\
+Zhicheng Hu & E, F, H & Analysed the crash mechanism, crowding and comomentum; built the walk-forward crash models (M1--M3) and alarm rules, and the winner-only variants. \\
+Xuanyu Wang & I & Designed the selection protocol and the joint block bootstrap; proposed and implemented the value--momentum candidate and the fifteen-strategy comparison. \\
+Ruocheng Gu & J, K & Tested timing decay and state attribution; built the liquidity, capacity and execution-cost model and its scenarios. \\
+Jingyi Liao & Integration & Coordinated the team and the sponsor and course check-ins; integrated the workstreams into one code base with a single validation command, and audited key metrics against the earlier reference; built the combined dashboard; ran the news, macro and turnover-control studies; wrote this report and led its review-driven revisions and additional analyses. \\
+\bottomrule
+\end{tabularx}
+\end{footnotesize}
+\end{table}
+
+
+\bibliographystyle{plainnat}
+\bibliography{reference}
+
+\clearpage
+\begin{appendices}
+\section{Full Results}
+\begin{table}[H]\centering\caption{All fifteen candidates, 1935--2023, net of costs, sorted by net Sharpe ratio (three decimals to separate the DM2016 variants). Return: annualized arithmetic mean. Adjusted $p$: 21-day block, maximum-statistic adjustment against static WML. $p$ vs.\ best: two-sided test against daily DM2016.}\label{tab:headline15}
+\tabin{tab_headline15}
+\end{table}
+\begin{table}[H]\centering\caption{Selection $p$-values by block length.}\label{tab:pvalues}
+\tabin{tab_pvalues}
+\end{table}
+\begin{table}[H]\centering\caption{Focus strategies across samples, net of costs. Maximum drawdown as a positive loss.}\label{tab:periods}
+\tabin{tab_periods}
+\end{table}
+\begin{table}[H]\centering\caption{Net Sharpe ratio under cost scenarios, March 2006--March 2026.}\label{tab:sens}
+\tabin{tab_sens}
+\end{table}
+\begin{table}[H]\centering\caption{Return attribution of \combo, \% a year (approximate decomposition).}\label{tab:attribution}
+\tabin{tab_attribution}
+\end{table}
+\begin{table}[H]\centering\caption{Value-sleeve cost grid: net Sharpe ratio of \combo, 1935--2023.}\label{tab:valuegrid}
+\tabin{tab_valuegrid}
+\end{table}
+\begin{table}[H]\centering\caption{Design variants of \combo.}\label{tab:selrobust}
+\tabin{tab_selrobust}
+\end{table}
+\begin{table}[H]\centering\caption{Robustness of daily DM2016.}\label{tab:robust}
+\tabin{tab_robust}
+\end{table}
+
+\section{Statistical Inference and Additional Controls}
+\begin{table}[H]\centering\caption{Net Sharpe ratios and differences with 95\% intervals, circular block bootstrap (21-day blocks, 2,000 draws), 1935--2023.}\label{tab:bootci}
+\tabin{tab_bootci}
+\end{table}
+\begin{table}[H]\centering\caption{Gating variants of the 50/50 WML + HML Devil allocation, 1935--2023, net of costs, with 95\% block-bootstrap intervals. Variance gate: month flagged when month-end market variance exceeds the 90th percentile of its expanding history.}\label{tab:gate}
+\begin{footnotesize}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Gate} & \textbf{Net SR} & \textbf{2.5\%} & \textbf{97.5\%} \\
+\midrule
+M3 crash model (selected design) & 0.98 & 0.74 & 1.22 \\
+Market variance only & 0.90 & 0.67 & 1.12 \\
+No gate & 0.79 & 0.54 & 1.02 \\
+M3 $-$ variance gate & 0.09 & 0.00 & 0.18 \\
+Variance gate $-$ no gate & 0.11 & $-$0.01 & 0.23 \\
+\bottomrule
+\end{tabular}
+\end{footnotesize}
+\end{table}
+\begin{table}[H]\centering\caption{Deflated Sharpe ratio \citep{bailey2014}: probability that the true Sharpe ratio exceeds the expected maximum of the stated number of trials, daily returns 1935--2023.}\label{tab:dsr}
+\tabin{tab_dsr}
+\end{table}
+
+\section{Data Construction and Replication}
+\begin{table}[H]\centering\caption{CRSP rebuild against the author series, 2006--2023 overlap. Means in \% per period.}\label{tab:author}
+\tabin{tab_author}
+\end{table}
+\begin{table}[H]\centering\caption{Benchmark rules under author and real-time scaling on a common 1935--2023 sample.}\label{tab:b2common}
+\tabin{tab_b2common}
+\end{table}
+\begin{table}[H]\centering\caption{Benchmark rules: author scaling (1927--2023), real-time scaling (1935--2023) and the 2024--2026 extension. Max log drawdown is the peak-to-trough fall in cumulative log return $\times 100$; values above 100 do not denote losses above 100\%.}\label{tab:b2}
+\tabin{tab_b2}
+\end{table}
+
+\section{Crash States and Early Warning}
+\begin{table}[H]\centering\caption{WML by market state, January 1931--March 2026.}\label{tab:state}
+\tabin{tab_state}
+\end{table}
+\begin{table}[H]\centering\caption{Ten worst WML months and model alarms. Alarms flag a month when the forecast exceeds the 90th percentile of fitted probabilities in its training window; M2 and M3 alarms from 1950 are walk-forward, earlier ones from the extended M3 history.}\label{tab:worst10}
+\tabin{tab_worst10}
+\end{table}
+\begin{table}[H]\centering\caption{M3 alarm diagnostics against crash months: WML below $-10\%$ in the authors' monthly series, with our construction from 2024, the definition on which the crash models are trained. On daily returns compounded within months, 1935--2023 has 63 crash months, 25 hits and a recall of 0.40.}\label{tab:confusion}
+\tabin{tab_confusion}
+\end{table}
+\begin{table}[H]\centering\caption{WML and HML Devil by market state, monthly, 1935--March 2026.}\label{tab:mechanism}
+\tabin{tab_mechanism}
+\end{table}
+\begin{table}[H]\centering\caption{HML Devil in the ten worst WML months, 1935--March 2026, compounding daily returns within months. Monthly statistics from the authors' monthly series (Tables~\ref{tab:state}--\ref{tab:worst10}) can differ; for example, January 2001 is $-49.4\%$ in the monthly series and $-37.2\%$ when daily returns are compounded.}\label{tab:worstvalue}
+\tabin{tab_worstvalue}
+\end{table}
+\begin{table}[H]\centering\caption{News-sentiment signals, crash-month AUC in the expected direction, with Hanley--McNeil 95\% intervals and market variance on the same months. Crash months as in Tables~\ref{tab:confusion} and \ref{tab:delong}; signals are those available at the end of the previous month.}\label{tab:news}
+\tabin{tab_news}
+\end{table}
+\begin{table}[H]\centering\caption{Large-cap, volume and macro signals, crash-month AUC in the expected direction, with Hanley--McNeil 95\% intervals and market variance on the same months. Crash months as in Tables~\ref{tab:confusion} and \ref{tab:delong}.}\label{tab:ns}
+\tabin{tab_ns}
+\end{table}
+\begin{table}[H]\centering\caption{Paired DeLong tests of crash-month AUC against market variance on the same months, using the authors' monthly WML series (and our construction from 2024). Two-sided nominal $p$-values: not adjusted for multiple comparisons and not corrected for serial correlation across months.}\label{tab:delong}
+\tabin{tab_delong}
+\end{table}
+\begin{table}[H]\centering\caption{Walk-forward crash models with and without additional information, as run in the signal studies, with crash months from daily returns compounded within months.}\label{tab:wf}
+\tabin{tab_walkforward}
+\end{table}
+
+\section{Costs and Execution}
+\begin{figure}[H]\centering
+\includegraphics[width=0.6\textwidth]{figs/fig15_signal_decay.pdf}
+\caption{Gross Sharpe ratio against execution delay, 1935--2023.}\label{fig:signaldecay}
+\end{figure}
+\begin{table}[H]\centering\caption{Execution schedule for a \$100 million fund, 10\% ADV cap, $\eta = 0.5$, March 2006--March 2026. Completed: share of requested dollar volume executable within the cap.}\label{tab:execution}
+\tabin{tab_execution}
+\end{table}
+\begin{table}[H]\centering\caption{Modelled total execution cost by fund size and horizon, 10\% ADV cap, $\eta=0.5$, 2006--2026.}\label{tab:aum}
+\tabin{tab_aum}
+\end{table}
+\begin{table}[H]\centering\caption{Approximate net return and Sharpe ratio of managed WML after modelled temporary impact, March 2006--March 2026, 10\% ADV cap, $\eta=0.5$. Executable: share of requested dollar volume executable within the horizon.}\label{tab:capcurve}
+\tabin{tab_capcurve}
+\end{table}
+\begin{table}[H]\centering\caption{One extra day of execution delay, net Sharpe ratio, re-run inside notebook I's cost ledger.}\label{tab:lag}
+\tabin{tab_lag}
+\end{table}
+\begin{table}[H]\centering\caption{Daily leg rebalancing omitted from the cost ledger, 1935--2023. Omitted turnover in multiples of capital a year, from the lower bound (dollar neutrality only) to the upper bound (both legs reset to the target weight). Each Sharpe cell gives the reported value and the range from the upper to the lower bound. Value-sleeve legs are unobserved and enter through $|r_V|$; factor-hedge rebalancing is not included.}\label{tab:legreb}
+\tabin{tab_legreb}
+\end{table}
+\begin{table}[H]\centering\caption{Turnover-penalized rebalancing for monthly DM2016; penalty chosen on the design sample.}\label{tab:turnover}
+\tabin{tab_turnover}
+\end{table}
+\begin{table}[H]\centering\caption{Deciles versus quintiles, our CRSP construction, 2006--March 2026.}\label{tab:quintiles}
+\tabin{tab_quintiles}
+\end{table}
+
+\section{Development Record and Audit}\label{app:record}
+The formal comparison was extended from fourteen to fifteen candidates on December 6, 2026, when the value--momentum rule, previously an optional diagnostic, became a candidate; the earlier fourteen-candidate selection was managed WML. The one-day information lag was adopted on December 3, 2026. The validation suite compares 112 key metrics (14 original rules $\times$ 8 metrics) with results frozen on November 16, 2026, before both changes. Forty-five are identical within $10^{-8}$, including every selection-sample Sharpe ratio; 56 differences follow from the information lag and 11 adjusted $p$-values rise because the multiple-testing family grew (Table~\ref{tab:audit}). The reference is preserved, not overwritten. The execution-delay results in Table~\ref{tab:lag} were regenerated inside the current ledger; an earlier diagnostic based on a separate script reported a slightly different 2024--2026 base value. Results in this report use the AQR HML Devil vintage ending August 2026; the December 6 vintage gives a net Sharpe ratio of 0.9835 for \combo{} against 0.9840 here.
+\begin{table}[H]\centering\caption{Audit against the November 16, 2026 reference.}\label{tab:audit}
+\tabin{tab_audit}
+\end{table}
+
+\section{Reproduction}
+\begin{lstlisting}[language=bash]
+python -m pip install -r requirements.txt
+python run_all.py
+python app/build_dashboard_data.py
+python validate_all.py --skip-pipeline
+python -m streamlit run app/main.py --server.port 8503
+
+# this report
+cd reports/final_report
+python extra/analysis.py
+python extra/analysis2.py
+python extra/analysis3.py
+python extra/analysis4.py
+python gen_tables.py
+python gen_figs.py
+pdflatex main
+bibtex main
+pdflatex main
+pdflatex main
+\end{lstlisting}
+\texttt{run\_all.py} executes notebooks A--K; the news, macro and turnover-control studies are run from \texttt{scripts/research/} as documented in \texttt{scripts/README.md}. Licensed inputs (CRSP, RavenPack and the author package) are held locally under \texttt{data/} and are never committed; the AQR HML Devil workbook is placed at \texttt{data/aqr\_hml\_devil\_daily.xlsx}.
+\end{appendices}
+
+\end{document}

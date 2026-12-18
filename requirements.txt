@@ -1,0 +1,12 @@
+numpy==2.3.4
+pandas==3.0.3
+scipy==1.17.1
+matplotlib==3.11.0
+pyarrow==24.0.0
+numba==0.66.0
+openpyxl==3.1.5
+ipython==9.5.0
+nbformat==5.10.4
+nbconvert==7.16.6
+jupyterlab==4.5.7
+ipykernel==6.30.1

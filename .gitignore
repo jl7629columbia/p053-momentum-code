@@ -1,0 +1,10 @@
+# Licensed inputs and generated outputs stay local; only code and documentation are published.
+data/*
+!data/README.md
+results/*
+!results/README.md
+__pycache__/
+*.pyc
+._*
+.DS_Store
+.ipynb_checkpoints/

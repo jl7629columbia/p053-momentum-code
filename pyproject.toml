@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "p053"
+version = "1.0.0"
+description = "IEOR 4511 p053: portfolio hedging and timing for momentum strategies"
+requires-python = ">=3.10"
+# Exact versions used for the validated run are pinned in requirements.txt.
+dependencies = ["numpy", "pandas", "scipy", "matplotlib", "pyarrow", "numba", "openpyxl"]
+
+[project.optional-dependencies]
+dev = ["ipython", "ipykernel", "nbformat", "nbconvert", "jupyterlab"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# Install once from the repository root:  pip install -e ".[dev]"
+# Notebooks, tests and scripts also add src/ to the import path themselves, so installing is optional.

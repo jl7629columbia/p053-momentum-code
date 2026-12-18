@@ -1,0 +1,35 @@
+{
+  "original_zip": "momentum_priority1_fixed_20261116.zip",
+  "commits": {
+    "main": "acd540b3df88c2983d862924ef245029d04eea4c",
+    "BC-update": "a65687f028a0b235218d4f6386737eb2064bcd9e",
+    "ruocheng/d3-d4-timing-decay-states": "6628fa586de40dc2cadb28fd3b569c70b3b59823"
+  },
+  "prior_repairs": "momentum_v1126_CX",
+  "main_strategy": "Dynamic half WML + half HML Devil",
+  "main_selection_rule": "Same rule, retrospectively expanded from 14 to 15 candidates; joint inference recomputed.",
+  "new_analysis": "Value/momentum combination is formal candidate 15; half-WML and M3+FF3 remain diagnostic controls.",
+  "parent_version": "momentum_v1126_CX_integrated",
+  "version": "selection15_20261206",
+  "H_input_policy": "read_original_csv_only",
+  "value_momentum_comparison": {
+    "source": "AQR, The Devil in HML's Details: Factors, Daily",
+    "url": "https://www.aqr.com/Insights/Datasets/The-Devil-in-HMLs-Details-Factors-Daily",
+    "local_input": "P053_DATA_DIR/aqr_hml_devil_daily.xlsx (default data/aqr_hml_devil_daily.xlsx)",
+    "reference_workbook_sha256": "e43f4f62fa851f0adff828abbed82be87ba11681394ad6999a142e9a3ca6e42e",
+    "worksheet": "HML Devil",
+    "columns": [
+      "DATE",
+      "USA"
+    ],
+    "return_units": "daily decimal",
+    "value_monthly_internal_turnover": 0.44,
+    "turnover_basis": "Historical US HML Devil portfolio in Frazzini, Israel and Moskowitz, Trading Costs of Asset Pricing Anomalies, Table VI. Applied once to the absolute formation-close value weight as a two-sided stock turnover proxy.",
+    "turnover_source": "https://spinup-000d1a-wp-offload-media.s3.amazonaws.com/faculty/wp-content/uploads/sites/3/2019/09/TradingCostofAssetPricingAnomalies.pdf",
+    "stock_cost_bp_per_dollar": 10,
+    "value_annual_borrow_rate": 0.015,
+    "borrow_basis": "Project assumption using Notebook I's loser-leg rate for the value short in either direction.",
+    "selection_status": "Formal candidate 15; expansion after inspection is retrospective, not a clean out-of-sample test."
+  },
+  "source_branch_head_before_update": "c74e87e4324c967ed92968345a3df980d9d1fecd"
+}
